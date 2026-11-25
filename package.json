@@ -42,7 +42,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "node scripts/tests/tick-plan.test.mjs && node scripts/tests/ad-frequency.test.mjs && node scripts/tests/manual-window.test.mjs",
-    "api-url": "node scripts/api-url.mjs"
+    "api-url": "node scripts/api-url.mjs",
+    "build:android": "bash scripts/build-release.sh",
+    "build:android:apk": "bash scripts/build-release.sh --apk"
   },
   "private": true
 }

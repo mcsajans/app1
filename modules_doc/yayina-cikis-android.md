@@ -17,7 +17,9 @@ Son güncelleme: 2026-11-21 · Hedef: **yalnızca Android** (iOS bu turda yok).
 | İzinler (bildirim, kesin alarm, takvim, fotoğraf, titreşim, boot) | ✅ |
 | AdMob App ID (`app.json` → plugin) | ✅ |
 | R8 / ProGuard kuralı (Room + WorkManager çökmesi) | ✅ |
-| `eas.json` → `production` profili: **AAB**, `autoIncrement`, canlı API adresi | ✅ |
+| Release imzalama eklentisi (`plugins/withReleaseSigning.js`) | ✅ |
+| Doğrulamalı derleme betiği (`npm run build:android`) | ✅ |
+| Yükleme anahtarı `C:\keystores\bebiqa-upload.jks` + `~/.gradle/gradle.properties` | ✅ |
 | Uygulama sürümü artık `app.json`'dan okunuyor (`expo-constants`) | ✅ (bu turda) |
 | Panelde "test kimlikleri açık" uyarısı | ✅ (bu turda) |
 | `npx expo-doctor` → 20/20 | ✅ |
@@ -113,8 +115,9 @@ olanlar: **Ek Gıda**, **Süt Sağma**, **Raporlar**, **İlaç Takibi**.
 
 ## 2. Depoyu commit et
 
-**EAS, derlemeyi git'ten alır.** Şu an çalışma ağacında commit edilmemiş çok
-sayıda değişiklik var; commit etmeden derleme alırsan **eski kod** derlenir.
+Derleme **yerel çalışma ağacından** alınıyor (EAS kullanılmıyor), yani commit
+etmek derlemenin içeriğini değiştirmez. Yine de yayınlanan paketin hangi
+koddan çıktığını sonradan bulabilmek için derlemeden önce commit et.
 
 ```bash
 cd C:\bebektakip
@@ -132,44 +135,95 @@ değişiklikleri de commit et ve sunucuya dağıt.
 
 - `app.json` → `expo.version`: mağazada görünen sürüm (**1.0.0** ilk yayın
   için uygun). Her yeni yayında elle artır.
-- `expo.android.versionCode`: **EAS otomatik artırıyor**
-  (`eas.json` → `autoIncrement: true`). Elle dokunma.
+- `expo.android.versionCode`: yerel derlemede **elle** artırılır. `eas.json`
+  içindeki `autoIncrement: true` yalnızca EAS derlemeleri için geçerlidir,
+  `./gradlew` yolunda hiç okunmaz. Her Play yüklemesinde bir öncekinden
+  büyük olmalı; ilk yayın **1**. Değiştirdikten sonra `expo prebuild`
+  çalıştır, yoksa `android/` içinde eski değer kalır.
 - Uygulama içindeki sürüm satırı artık `app.json`'dan okunuyor; ayrıca
   güncellemen gereken bir yer yok.
 
 ---
 
-## 4. EAS hesabı
+## 4. Yerel derleme ortamı
+
+Bu proje **buluta derletmiyor**; `.aab` bu makinede üretiliyor. EAS hesabı
+gerekmez. Gereken ikisi zaten kurulu:
+
+| Araç | Yol |
+|------|-----|
+| JDK | `C:\Program Files\Android\Android Studio\jbr` |
+| Android SDK | `C:\Users\mehmetcansurucu\AppData\Local\Android\Sdk` |
+
+İkisi de sistem ortam değişkeni olarak **tanımlı değil**, her kabukta elle
+verilmeleri gerekiyor (Git Bash):
 
 ```bash
-npx eas-cli@latest login        # Expo hesabı
-npx eas-cli@latest whoami
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+export ANDROID_HOME="/c/Users/mehmetcansurucu/AppData/Local/Android/Sdk"
 ```
 
-Proje daha önce EAS'a bağlanmadıysa:
+Native projeyi `app.json`'dan üret:
 
 ```bash
-npx eas-cli@latest init
+npx expo prebuild --platform android --clean
 ```
 
-(`app.json`'a bir `extra.eas.projectId` ekler — commit et.)
+`android/` dizini `.gitignore`'dadır ve her prebuild'de **sıfırdan** yazılır.
+Bu yüzden `android/` içinde elle hiçbir düzenleme yapma; kalıcı olması
+gereken native ayarlar `app.json`'a ya da `plugins/` altındaki config
+eklentilerine girer (bkz. `plugins/withReleaseSigning.js`).
 
 ---
 
 ## 5. İmza anahtarı (keystore)
 
-Play'e yüklenen her sürüm aynı anahtarla imzalanmalı. En kolay yol EAS'ın
-yönetmesi:
+Play'e yüklenen her sürüm aynı anahtarla imzalanmalı. Anahtar **bir kez**
+oluşturuldu, tekrar oluşturma:
+
+| | |
+|---|---|
+| Dosya | `C:\keystores\bebiqa-upload.jks` |
+| Biçim | PKCS12 (store ve key parolası aynı) |
+| Alias | `bebiqa-upload` |
+| Anahtar | RSA 2048, 10000 gün (2054'e kadar) |
+| Sertifika | `CN=Bebiqa, O=MCS AJANS, L=Istanbul, C=TR` |
+| SHA-256 | `37:2D:84:BD:14:14:C2:B1:C4:D5:B6:0E:55:FB:C8:F9:AC:74:A6:EC:1D:C2:E8:4E:F8:18:44:D8:CF:2F:35:7D` |
+
+Yeniden oluşturman gerekirse (**yalnızca henüz Play'e hiçbir şey
+yüklenmediyse**) komut şu — parolayı konsol sorar:
 
 ```bash
-npx eas-cli@latest credentials
-# Android → production → Keystore → Set up a new keystore
+"/c/Program Files/Android/Android Studio/jbr/bin/keytool.exe" \
+  -genkeypair -v -storetype PKCS12 \
+  -keystore "C:\keystores\bebiqa-upload.jks" \
+  -alias bebiqa-upload -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Bebiqa, O=MCS AJANS, L=Istanbul, C=TR"
 ```
 
-**Anahtarı yedekle.** `npx eas-cli@latest credentials` içinden indirip
-güvenli bir yerde sakla; kaybedersen aynı uygulamayı bir daha
-güncelleyemezsin (Play App Signing kullanıyorsan yükleme anahtarını
-sıfırlatabilirsin ama bu ayrı bir süreç).
+### Gradle anahtarı nereden okuyor
+
+Parola **depoya girmez**. Değerler depo dışındaki kullanıcı dosyasında durur:
+
+`C:\Users\mehmetcansurucu\.gradle\gradle.properties`
+
+```properties
+BEBIQA_UPLOAD_STORE_FILE=C:/keystores/bebiqa-upload.jks
+BEBIQA_UPLOAD_KEY_ALIAS=bebiqa-upload
+BEBIQA_UPLOAD_STORE_PASSWORD=...
+BEBIQA_UPLOAD_KEY_PASSWORD=...
+```
+
+(Yollarda ters bölü değil **düz bölü**.) Bu özellikleri
+`android/app/build.gradle`'a bağlayan şey `plugins/withReleaseSigning.js`
+eklentisidir. Expo şablonu release'i **debug anahtarıyla** imzalar; eklenti
+bunu düzeltir. Özellikler bulunamazsa derleme debug imzasına düşer ve
+günlüğe `UYARI: BEBIQA_UPLOAD_* tanimli degil` satırını basar — o satırı
+gördüğün paketi Play'e yükleme.
+
+**Anahtarı ve parolasını yedekle.** Play App Signing kullanıldığı için bu
+bir *yükleme anahtarı*dır ve kaybı Google destek üzerinden sıfırlatılabilir,
+ama bu günler süren bir süreçtir.
 
 ---
 
@@ -184,26 +238,74 @@ npm test
 npx expo-doctor
 ```
 
-Sonra üretim derlemesi (Play için **AAB**):
+Sonra üretim derlemesi. **Gradle'ı elle çağırma**, betiği kullan:
 
 ```bash
-npx eas-cli@latest build --platform android --profile production
+cd /c/bebektakip
+npm run build:android          # .aab — Play'e yüklenen
 ```
 
-Derleme bulutta çalışır, 10–25 dakika sürer ve sonunda bir `.aab` bağlantısı
-verir. `production` profili canlı API adresini gömüyor
-(`EXPO_PUBLIC_API_URL=https://babylog.mcsajans.com`); `.env.local`
-`.gitignore`'da olduğu için derlemeye **karışmaz**.
+Çıktı: `android/app/build/outputs/bundle/release/app-release.aab`
+Temiz bir ağaçta ~6 dakika, yalnızca JS yeniden paketlenecekse ~40 sn.
+
+| Komut | Ne yapar |
+|-------|----------|
+| `npm run build:android` | `.aab` üretir ve doğrular |
+| `npm run build:android:apk` | `.apk` üretir (cihazda deneme; `.aab` telefona kurulamaz) |
+| `bash scripts/build-release.sh --verify-only` | Derlemez, mevcut çıktıyı saniyeler içinde doğrular |
+
+### Betik neden var — API adresi tuzağı
+
+`eas.json` → `build.production.env` **yerel derlemede hiç okunmaz**; o dosya
+yalnızca EAS içindir. Adres verilmezse Expo `.env.local`'i yükler ve orada
+geliştirme adresleri vardır (`http://10.0.2.2:4000`, `http://bebektakip.test`).
+
+`src/core/config.ts` gömülü bir canlı adres tutmaz, dolayısıyla böyle bir
+paket kullanıcının telefonunda **hiçbir istek atamaz** — ekranda "Sunucuya
+ulaşılamadı" çıkar. Derleme başarılı göründüğü için arıza sessizdir ve bu
+hata bir kez gerçekten yapıldı.
+
+Betik bunu dört yerden kapatıyor:
+
+1. Üretim adresini (`https://babylog.mcsajans.com`) gerçek ortam değişkeni
+   olarak verir — bunlar `.env.local`'den **önce** gelir. Adres betiğin
+   başında tek bir yerde tanımlı (`PROD_API_URL`).
+2. `EXPO_PUBLIC_API_HOST_HEADER`'ı boşaltır; vhost başlığı canlıda
+   kullanılmaz, `.env.local`'den sızmamalı.
+3. JS paketi çıktılarını siler. Gradle ortam değişkenini **girdi saymaz**,
+   yoksa adımı "güncel" sayıp eski adresli paketi aynen bırakır.
+4. Derleme sonrası paketi açıp doğrular; geçmezse `exit 1` verir.
+
+### Doğrulama neyi kontrol ediyor
+
+```
+[ok] 'babylog.mcsajans.com' pakette var
+[ok] 'bebektakip.test' pakette yok
+[ok] 'localhost:4000' pakette yok
+[ok] imza sahibi: CN=Bebiqa, O=MCS AJANS, L=Istanbul, C=TR
+SHA256:37:2D:84:...:35:7D
+```
+
+SHA-256, §5'teki değerle aynı olmalı — farklıysa paket başka bir anahtarla
+imzalanmış demektir.
+
+`10.0.2.2` pakette **görünmeye devam eder** ve aranmaz: o, `config.ts`
+içindeki platform yedeği olan sabit metindir, yapılandırılmış adres değil.
+
+JS paketi Hermes bayt kodudur, yani ikili veri. Doğrulama onu geçici bir
+dosyaya çıkarıp orada arar; `$(unzip -p ...)` ile kabuk değişkenine almak
+null baytları düşürür ve aramayı sessizce yanıltır.
 
 ### Cihazda son deneme (isteğe bağlı ama önerilir)
 
 ```bash
-npx eas-cli@latest build --platform android --profile preview
+npm run build:android:apk
+# çıktı: android/app/build/outputs/apk/release/app-release.apk
 ```
 
-Bu APK'yı telefona kurup canlı sunucuyla bir tur at: giriş, bebek ekleme,
-bir kayıt, bildirim, reklam. **Reklamlara tıklama** (test cihazı olarak
-eklediysen sorun yok).
+Telefona kurup canlı sunucuyla bir tur at: giriş, bebek ekleme, bir kayıt,
+bildirim, reklam. **Reklamlara tıklama** (test cihazı olarak eklediysen
+sorun yok).
 
 ---
 
@@ -278,14 +380,85 @@ kişiselleştirilmiş reklam politikası ihlali doğar.
    ekle, bağlantıdan kur ve bir tur at.
 2. Sorun yoksa **Üretim** parkuruna yükselt (ilk incelemede birkaç gün
    sürebilir).
-3. İstersen yüklemeyi komutla da yapabilirsin — Google Cloud'dan bir
-   **service account JSON** gerekir:
+3. Yükleme elle yapılır: `.aab` dosyasını Play Console'daki yükleme
+   kutusuna sürükle (§9.1). EAS kullanılmadığı için `eas submit` yolu
+   geçerli değil.
 
-```bash
-npx eas-cli@latest submit --platform android --profile production
+### 9.1 "Dahili test sürümü oluşturma" ekranı — alan alan
+
+Ekrandaki başlık sırasıyla:
+
+**Uygulama paketleri → Uygulama paketleri yükleyin**
+
+- **Yükle** düğmesi: `.aab` dosyasını sürükle bırak. `--profile production`
+  ile derlediğin için çıktı zaten app-bundle'dır (§6); `preview` profilinin
+  APK'sı Play'e yüklenmez.
+
+  **Dosyanın tam yolu** (§6'daki `./gradlew bundleRelease` çıktısı):
+
+  ```text
+  C:\bebektakip\android\app\build\outputs\bundle\release\app-release.aab
+  ```
+
+  Yaklaşık 66 MB. Dizin `.gitignore`'dadır ve `expo prebuild --clean` ile
+  silinir; yüklemeden önce dosyanın tarihinin son derlemene ait olduğuna
+  bak. Elindeki paketten emin değilsen saniyeler süren şu kontrolü çalıştır:
+
+  ```bash
+  bash scripts/build-release.sh --verify-only
+  ```
+
+  Yanlış API adresi veya debug imzası bu adımda yakalanır (§6).
+
+  Komşu `...\outputs\apk\release\app-release.apk` dosyası **Play'e
+  yüklenmez** — o yalnızca cihazda deneme içindir (§6).
+- **Kitaplıktan ekle**: yalnızca daha önce Play'e yüklenmiş bir paketi
+  yeniden kullanmak içindir. İlk yüklemede boştur, kullanma.
+- Üstteki **"2/4 geliştirme etkin"** satırı Play'in paket iyileştirme
+  özeti; bilgi amaçlıdır, bu ekranda doldurulacak bir alan değil.
+- Yükleme bitince Play `versionCode`'u okur. İlk sürümde **1** olmalı;
+  aynı numarayı ikinci kez yükleyemezsin (§3).
+
+**Sürüm bilgileri → Sürüm adı** (zorunlu, en fazla 50 karakter)
+
+```
+1.0.0 (1)
 ```
 
-(`eas.json` → `submit.production` içine `serviceAccountKeyPath` eklenir.)
+Yalnızca Play Console'da görünür, kullanıcıya gösterilmez. Play paketten
+bir ad önerir; üzerine bunu yaz. Sonraki sürümlerde kalıbı koru:
+`1.0.1 (2)`, `1.1.0 (3)`… — parantez içi `versionCode`, önü `version`.
+
+**Sürüm bilgileri → Sürüm notları**
+
+Kutudaki örnek metni silip aşağıdakini **dil etiketleriyle birlikte**
+yapıştır (etiketler kalmazsa Play "0 dil için sürüm notları sağlandı"
+demeye devam eder):
+
+```
+<tr-TR>
+Bebiqa'nın ilk dahili test sürümü.
+
+• Bebek profilleri, günlük akış ve hızlı kayıt
+• Beslenme: emzirme sayacı, biberon, ek gıda, süt sağma
+• Uyku, bez değişimi, aşı, ilaç ve gelişim takibi
+• Hatırlatıcılar, görevler ve takvime yazma
+• Aile paylaşımı ve yetkiler
+• Raporlar, ninni ve müzik
+
+Test ederken giriş, bebek ekleme, bir kayıt, bildirim ve reklam akışını deneyin; takıldığınız yeri iletin.
+</tr-TR>
+```
+
+Dil başına sınır 500 karakterdir; yukarıdaki metin ~420 karakter. Başka
+dil eklemeyeceksen tek `tr-TR` bloğu yeterli.
+
+**Alt taraftaki düğmeler**
+
+"Kaydet" → "Sonraki" (**2. Önizle ve onayla**) → "Sürümü dahili teste
+yayınla". Yayınlamadan önce **Test → Dahili test → Test kullanıcıları**
+sekmesinden kendi Google hesabını içeren bir e-posta listesi oluşturup
+seçmeniz gerekir; yoksa kurulum bağlantısı çalışmaz.
 
 ---
 
@@ -307,13 +480,16 @@ npx eas-cli@latest submit --platform android --profile production
 
 | Hata | Sonuç |
 |------|-------|
-| Commit etmeden `eas build` | Eski kod derlenir, yeni özellikler yok |
+| `./gradlew bundleRelease`'i betik yerine elle çağırmak | Paket `.env.local`'deki yerel adresi gömer, uygulama canlıda hiç çalışmaz (§6) |
+| Keystore özellikleri tanımsızken derleme | Paket debug anahtarıyla imzalanır, Play reddeder (§5) |
+| `versionCode` artırmayı unutmak | Play aynı numarayı ikinci kez kabul etmez (§3) |
 | Göçleri sunucuda çalıştırmamak | İlaç modülü ve banner canlıda çalışmaz |
 | Test kimliklerini kapatmamak | Reklam var, **gelir yok** |
 | Kendi reklamına tıklamak | AdMob hesabı kalıcı kapatılır |
 | Gizlilik politikası URL'i boş | Play ve AdMob reddeder |
 | `child_directed` ile kişiselleştirilmiş reklamı birlikte açmak | Families politikası ihlali (panel zaten engelliyor) |
-| Keystore'u yedeklememek | Uygulamayı bir daha güncelleyememe |
+| Keystore'u yedeklememek | Uygulamayı bir daha güncelleyememe (destek süreci günler sürer) |
+| `android/` içinde elle düzenleme | İlk `expo prebuild`'de kaybolur; düzeltme `plugins/` altına girmeli |
 
 ---
 
@@ -321,5 +497,5 @@ npx eas-cli@latest submit --platform android --profile production
 
 `app.json`'da bundle id, ATT metni ve SKAdNetwork listesi hazır ama bu
 makinede iOS derlenemiyor ve Apple Developer hesabı/sertifika süreci ayrı.
-iOS'a geçildiğinde `eas build --platform ios` ve App Store Connect adımları
-eklenecek.
+iOS'a geçildiğinde bir macOS makinesinde Xcode derlemesi (ya da o aşamada
+bir EAS hesabı) ve App Store Connect adımları eklenecek.

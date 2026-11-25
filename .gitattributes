@@ -1,0 +1,4 @@
+# Kabuk betikleri daima LF ile cikarilir. CRLF ile checkout edilirse bash
+# satir sonundaki \r'yi komutun parcasi sayar ve betik calismaz.
+*.sh text eol=lf
+gradlew text eol=lf

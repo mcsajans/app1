@@ -103,10 +103,22 @@ for bad in bebektakip.test localhost:4000; do
 done
 # Not: 10.0.2.2 kodda sabit yedek olarak gecer (src/core/config.ts), aranmaz.
 
-OWNER="$("$KEYTOOL" -printcert -jarfile "$ARTIFACT" 2>/dev/null | grep -m1 'Owner:' || true)"
-SHA="$("$KEYTOOL" -printcert -jarfile "$ARTIFACT" 2>/dev/null | grep -m1 'SHA256:' | tr -d ' \t' || true)"
+# Imza: .aab her zaman JAR (v1) imzalidir, keytool okur. APK ise minSdk 24+
+# oldugu icin yalnizca v2/v3 imzalanir ve keytool orada hicbir sey goremez;
+# o yuzden APK apksigner ile dogrulanir.
+if [ "$TASK" = "assembleRelease" ]; then
+  APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner.bat 2>/dev/null | sort -V | tail -1)"
+  [ -n "$APKSIGNER" ] || { echo "  HATA: apksigner bulunamadi ($ANDROID_HOME/build-tools)" >&2; exit 1; }
+  CERTS="$("$APKSIGNER" verify --print-certs "$ARTIFACT" 2>/dev/null || true)"
+  OWNER="$(printf '%s' "$CERTS" | grep -m1 'certificate DN:' || true)"
+  SHA="$(printf '%s' "$CERTS" | grep -m1 'certificate SHA-256 digest:' || true)"
+else
+  OWNER="$("$KEYTOOL" -printcert -jarfile "$ARTIFACT" 2>/dev/null | grep -m1 'Owner:' || true)"
+  SHA="$("$KEYTOOL" -printcert -jarfile "$ARTIFACT" 2>/dev/null | grep -m1 'SHA256:' | tr -d ' 	' || true)"
+fi
+
 case "$OWNER" in
-  *"CN=Bebiqa"*) echo "  [ok] imza sahibi: ${OWNER#*Owner: }" ;;
+  *"CN=Bebiqa"*) echo "  [ok] imza sahibi: ${OWNER##*: }" ;;
   *) echo "  HATA: beklenmeyen imza sahibi: ${OWNER:-yok}" >&2; fail=1 ;;
 esac
 echo "  ${SHA:-SHA256 okunamadi}"

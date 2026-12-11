@@ -8,7 +8,7 @@ yazıyor. Uç sözleşmesi ve ayrıntılar: `TEKNIK_DOKUMAN.md` §22.16.
 aynı listedeki gelişim takibi ve aşı takvimi bu arada yazıldı, sıradaki bu.
 
 ---
-
+Bu d
 ## 1. Bugün ne var, neden yetmiyor
 
 İlaç kelimesi kod tabanında üç yerde geçiyor ve üçü de **farklı** bir soruyu

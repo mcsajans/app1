@@ -13,9 +13,7 @@ export type ModuleKey =
   | 'reports'
   | 'pumping'
   | 'tasks'
-  | 'vaccines'
-  | 'growth'
-  | 'medication';
+  | 'trackers';
 
 /** Modül meta verisi — React bağımlılığı yok, store bunu güvenle import eder. */
 export type ModuleMeta = {
@@ -51,6 +49,12 @@ export type ModuleMeta = {
    * sekmesi çizilmez. Katalogdan satırı silmek bu ayarı tamamen kaybettirirdi.
    */
   parent?: ModuleKey;
+  /**
+   * Modül ızgarada kutu olarak DEĞİL, ana ekranda kendi bölümüyle görünür
+   * (Takip Sistemi). Izgaradan ve navigasyon ağacından elenir; aktifliği
+   * yine panelden yönetilir ve bölümün görünürlüğünü belirler.
+   */
+  homeSection?: boolean;
 };
 
 export type ModuleStates = Partial<Record<ModuleKey, boolean>>;

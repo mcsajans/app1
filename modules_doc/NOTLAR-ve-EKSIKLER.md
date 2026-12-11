@@ -191,7 +191,7 @@ yanıtlanır; üç ayrı tabloda aynı soru üç UNION isterdi.
 | ~~Müzik — ekrandan çıkınca susuyordu~~ | **Düzeltildi.** Çalar `MusicScreen` içinde `useAudioPlayer` ile kuruluyordu; o kanca nesneyi bileşen söküldüğünde serbest bırakıyor, yani ana sayfaya dönmek ninniyi susturuyordu (navigasyonla eş zamanlı `ExoPlayerImpl: Release` ölçüldü). Çalma oturumu `core/music/useMusicStore.ts`'e taşındı: `createAudioPlayer` ile elle yönetiliyor, hiçbir bileşenin ömrüne bağlı değil. Uyku zamanlayıcısı da oraya taşındı — ekranda kalsaydı başka ekrana geçmek onu iptal ederdi. Emülatörde doğrulandı: uygulamadan çıkıldığında `state=PLAYING(3)`, bildirimden duraklat/devam çalışıyor, **Durdur** oturumu ve foreground servisi tamamen kaldırıyor (TEKNIK_DOKUMAN §22.5.3). |
 | ~~Müzik — bildirimde ayrı "Kapat" düğmesi yok~~ | **Eklendi.** `expo-audio` medya kartına özel düğme (Media3 `CommandButton`) eklemeyi dışarı açmıyor ve Kotlin'ini yamalamak her yükseltmede bozulacağı için reddedildi. Onun yerine çaların **kendi** bildirimi eklendi (`core/music/musicNotice.ts`) — canlı sayaç bildirimiyle aynı desen: **Duraklat / Devam et** ve **Kapat** düğmeleri. Emülatörde doğrulandı: Duraklat → `PAUSED(2)` ve satır "Ninni duraklatıldı"ya dönüyor, Devam et → `PLAYING(3)`, Kapat → çalar ve medya oturumu serbest, foreground servis kalkıyor, iki bildirim de gidiyor. **Bedeli:** çalarken gölgede iki satır olur; sistem medya kartı silinemiyor (foreground servisin kendisi) ama işlevsiz kopya değil — kilit ekranı ve Bluetooth/kulaklık denetimleri ondan geliyor (TEKNIK_DOKUMAN §22.5.4). |
 | ~~Müzik — kilit ekranı kontrolleri~~ | **Yapıldı.** `player.setActiveForLockScreen(true, …)` çağrılıyor ve kesme kipi `doNotMixPersistent`e çekildi — Expo belgesi, kilit ekranı denetimleri olmadan Android'de sesin ~3 dk sonra kesildiğini söylüyor ve denetimler yalnızca `doNotMix`/`doNotMixPersistent` ile çalışıyor. Sonraki/önceki düğmeleri kapalı: çalar tek parça çalıyor, oynatma listesi yok (TEKNIK_DOKUMAN §22.5.3). |
-| ~~Müzik — Android'de hiç çalmaması~~ | **Çözüldü.** Kök neden: uç yalnızca `PUBLIC_BASE_URL` önekli **mutlak** adres döndürüyordu (`http://bebektakip.test/uploads/...`) ve bu konağı ne emülatör ne fiziksel telefon çözebiliyor. İndirme DNS aşamasında düşüyor, `status.error` da hiç okunmadığı için ekran "Çalıyor" yazıp 0:00'da duruyordu — kullanıcıya sessiz bir çalardan ayırt edilemez. Uç artık göreli `audio_path` döndürüyor, istemci onu kendi origin'ine ekliyor, `assets.ts` tanınmayan origin'lerden gelen `/uploads/` adreslerini de taşıyor ve çalma hatası ekranda gösteriliyor (TEKNIK_DOKUMAN §22.5.1). |
+| ~~Müzik — Android'de hiç çalmaması~~ | **Çözüldü.** Kök neden: uç yalnızca `PUBLIC_BASE_URL` önekli **mutlak** adres döndürüyordu (`http://bebiqa.test/uploads/...`) ve bu konağı ne emülatör ne fiziksel telefon çözebiliyor. İndirme DNS aşamasında düşüyor, `status.error` da hiç okunmadığı için ekran "Çalıyor" yazıp 0:00'da duruyordu — kullanıcıya sessiz bir çalardan ayırt edilemez. Uç artık göreli `audio_path` döndürüyor, istemci onu kendi origin'ine ekliyor, `assets.ts` tanınmayan origin'lerden gelen `/uploads/` adreslerini de taşıyor ve çalma hatası ekranda gösteriliyor (TEKNIK_DOKUMAN §22.5.1). |
 | ~~Müzik — 2 saatlik / 172 MB'lık kayıt~~ | **Dönüştürüldü (2026-11-03).** 192 kbit/s stereo → **64 kbit/s mono**: 172,7 MB → 57,5 MB, süre birebir korundu. Gömülü kapak görseli atıldı (ses verisinden önce inip ilk sesi geciktiriyordu), Xing başlığı yazıldı (ExoPlayer süre ve atlama konumunu oradan okuyor), kaynaktan kalma çöp etiketler temizlendi. Özgün dosya `backups/` altında — `uploads/` **dışında**, çünkü orada bırakılan yedek kimlik doğrulaması olmadan indirilebiliyordu. Komut ve gerekçeler TEKNIK_DOKUMAN §22.5.2. **Hâlâ 57,5 MB:** iki saatlik bir kayıt için bu alt sınır; asıl çözüm kısa ve döngüye uygun bir kayıt. |
 | ~~Müzik — parça süresi hep boş~~ | **Yapıldı.** `duration_sec` göçün ilk gününden beri şemadaydı ama yükleme ucu doldurmuyordu; çalar `0:00 / 0:00` gösteriyordu. Süre artık yüklemede dosyadan okunuyor (`lib/audioMeta.ts` — bağımlılıksız mp3/wav/m4a/ogg ayrıştırıcısı, 9 vitest kontrolü). Eski satırlar için `scripts/backfill-audio-meta.ts`. Panel süreyi ve bit hızını listeliyor, ağır dosyada uyarıyor (TEKNIK_DOKUMAN §22.5.2). |
 | ~~Canlı sayaç bildirimi yanlış kanala düşüyordu~~ | **Düzeltildi.** `showTimerNotice` `trigger: null` kullanıyordu; anında teslim ediyordu ama **kanal belirtmediği için** Android bildirimi `expo_notifications_fallback_notification_channel`'a düşürüyordu (emülatörde `dumpsys notification` ile görüldü). Sonuç: kurulan `live_timer` kanalı hiç kullanılmıyor, durum satırı LOW yerine **HIGH** önemle gösteriliyor (heads-up kart riski) ve kullanıcının "Çalışan kronometre" kanalında yaptığı ayar hiçbir şeye etki etmiyordu. `ChannelAwareTriggerInput` (`trigger: { channelId }`) tam bunun için var: yine anında teslim eder, kanalı seçer. Doğrulandı: `channel=live_timer`, `importance=2`. |
@@ -595,11 +595,11 @@ tanımadığı özellikler gösterir.
 
 | # | Konu | Neden |
 |---|------|-------|
-| 1 | **Sunucu kodunu canlıya al** | Yapılan tüm API değişiklikleri (tarih aralıklı rapor, `DELETE /babies/{id}/data`, kayıt + şifre sıfırlama postaları, 14 günlük ofset tavanı) yalnızca **yerel** kurulumda. `babylog.mcsajans.com` ayrı bir dağıtım (nginx + Passenger/Plesk); oraya çıkılmadan APK'daki yeni ekranlar `404`/`422` alır |
+| 1 | **Sunucu kodunu canlıya al** | Yapılan tüm API değişiklikleri (tarih aralıklı rapor, `DELETE /babies/{id}/data`, kayıt + şifre sıfırlama postaları, 14 günlük ofset tavanı) yalnızca **yerel** kurulumda. `bebiqa.app` ayrı bir dağıtım (nginx + Passenger/Plesk); oraya çıkılmadan APK'daki yeni ekranlar `404`/`422` alır |
 | 2 | **`migrations/018_reminder_description.sql`'i canlıda koş** | `reminders.description` sütunu yoksa etkinlik açıklaması sessizce kaybolur |
 | 3 | **`MAIL_DRY_RUN` satırını canlı `.env`'den kaldır** | Şu an `true`: posta gönderilmiyor, yalnızca loga yazılıyor. Kayıt ve şifre sıfırlama postaları bu hâliyle kullanıcıya **ulaşmaz** |
 | 4 | **Gerçek imzalama anahtarı** | `android/app/build.gradle` release yapısını hâlâ **debug keystore** ile imzalıyor (`signingConfig signingConfigs.debug`). Dahili test/sideload için sorun değil; Play Store bunu kabul etmez ve debug anahtarıyla yayınlanmış bir uygulamanın anahtarı sonradan değiştirilemez |
-| 5 | **`.env.local` paketlenmesin** | Dosya `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000` taşıyor ve `EXPO_PUBLIC_*` değişkenleri pakete **gömülüyor**. Derleme `EXPO_NO_DOTENV=1` ile yapılmalı (varsayılan `https://babylog.mcsajans.com` devreye girer), yoksa APK gerçek telefonda hiçbir sunucuya ulaşamaz |
+| 5 | **`.env.local` paketlenmesin** | Dosya `EXPO_PUBLIC_API_URL=http://10.0.2.2:4000` taşıyor ve `EXPO_PUBLIC_*` değişkenleri pakete **gömülüyor**. Derleme `scripts/build-release.sh` ile yapılmalı; betik adresi (`https://bebiqa.app`) ortam değişkeniyle zorlar ve pakete gerçekten girdiğini doğrular, yoksa APK gerçek telefonda hiçbir sunucuya ulaşamaz |
 | 6 | **`modules` tablosuna `feeding` satırı** | Mobil katalogda var, sunucuda yok. Çalışıyor (bilinmeyen anahtar varsayılanıyla açık geliyor) ama panelden Beslenme kutusu kapatılamıyor |
 
 ### Bilinen ve bilinçli eksikler (APK'yı engellemez)
@@ -675,13 +675,13 @@ Aşı modülü geliştirilirken istemci **yerel** sunucuya bağlandı:
 
 ```
 EXPO_PUBLIC_API_URL=http://10.0.2.2:4000
-EXPO_PUBLIC_API_CANONICAL_URL=http://bebektakip.test
+EXPO_PUBLIC_API_CANONICAL_URL=http://bebiqa.test
 # EXPO_PUBLIC_API_HOST_HEADER — kapalı
 ```
 
 Önceki yerel kurulumdan iki fark var:
 
-1. **Port doğrudan 4000.** Apache ters proxy'si (`bebektakip.test`, port 80)
+1. **Port doğrudan 4000.** Apache ters proxy'si (`bebiqa.test`, port 80)
    kullanılmıyor, çünkü `wampapache64` servisi bu makinede başlatılamıyor
    (aşağıya bakın). Express'e doğrudan bağlanmak bir bağımlılığı tamamen
    kaldırıyor.
@@ -689,7 +689,7 @@ EXPO_PUBLIC_API_CANONICAL_URL=http://bebektakip.test
    Apache'nin sanal konak seçimi için gerekiyordu.
 
 `EXPO_PUBLIC_API_CANONICAL_URL` gene de gerekli: sunucunun `.env`'indeki
-`PUBLIC_BASE_URL` hâlâ `http://bebektakip.test` ve yüklenen dosyaların adresi
+`PUBLIC_BASE_URL` hâlâ `http://bebiqa.test` ve yüklenen dosyaların adresi
 o önekle dönüyor. Çeviri olmasa emülatörde hiçbir fotoğraf yüklenmezdi
 (`core/api/assets.ts`).
 
@@ -711,6 +711,10 @@ Apache için aynı yol denenmedi; gerekmedi.
 
 ### 8.0 API adresi canlı sunucuya taşındı (2026-11-02)
 
+> **Güncel değil (2026-11-25).** Alan adı artık **`https://bebiqa.app`**; ayrıca
+> istemcide gömülü yayın adresi kalmadı (§4.4). Adres yalnızca derleme ayarıyla
+> verilir. Aşağıdaki metin o günün durumunu anlatır.
+
 Varsayılan taban adres artık **`https://babylog.mcsajans.com/api/v1`**. Gerçek
 bir alan adı ve geçerli TLS olduğu için emülatör, cihaz ve tarayıcı onu kendi
 DNS'leriyle çözüyor — eski kurulumdaki iki hile (IP'ye bağlanıp `Host` başlığı
@@ -731,7 +735,7 @@ Kimlik doğrulama uçları canlı adreste doğrulandı (2026-11-02):
 **Kanonik origin ayrı bir değişken** (`EXPO_PUBLIC_API_CANONICAL_URL`): sunucu
 yükleme ve logo adreslerini kendi `PUBLIC_BASE_URL` değeriyle döndürüyor. Yerel
 geliştirmede istemci `http://10.0.2.2` adresine bağlanırken sunucu hâlâ
-`http://bebektakip.test/...` döndürür; ikisi tek değerden türetilseydi önek
+`http://bebiqa.test/...` döndürür; ikisi tek değerden türetilseydi önek
 eşleşmez, `assets.ts` çeviriyi sessizce atlar ve hiçbir fotoğraf yüklenmezdi.
 
 **Değişiklik anında geçmiyor.** Metro `.env*` dosyalarını **başlangıçta**
@@ -742,7 +746,7 @@ buradan çıktı.
 
 **Backend'e dokunulmadı** (kullanıcının kararı). Canlı sunucuda
 `PUBLIC_BASE_URL` da güncellenmeli: logo, bebek fotoğrafı ve müzik adresleri
-orada üretiliyor, `http://bebektakip.test` kalırsa istemci onları çözemez.
+orada üretiliyor, `http://bebiqa.test` kalırsa istemci onları çözemez.
 
 
 ### 8.1 Test verisi temizlendi (2026-11-02)
@@ -877,3 +881,32 @@ kaydı da kalktı.
 
 Cihazda bir "Bebiqa" takvimi kalır; özelliğin kalıcı parçasıdır, test
 artığı değildir.
+
+### 8.10 Proje adı Bebiqa, alan adı bebiqa.app (2026-11-25)
+
+Proje adı **Bebektakip → Bebiqa** olarak değişti (uygulama adı, paket adı
+`com.bebiqa.app`, JWT `issuer`, e-posta gönderen adı zaten Bebiqa'ya alınmıştı).
+Bu turda **adresler** hizalandı:
+
+| Nerede | Eski | Yeni |
+|--------|------|------|
+| Canlı taban adres | `https://babylog.mcsajans.com` | `https://bebiqa.app` |
+| `eas.json` → `preview` / `preview-simulator` / `production` | `EXPO_PUBLIC_API_URL=https://babylog.mcsajans.com` | `https://bebiqa.app` |
+| `scripts/build-release.sh` → `PROD_API_URL` | `https://babylog.mcsajans.com` | `https://bebiqa.app` |
+| `scripts/sync-app-icon.mjs` → `BEBIQA_API` varsayılanı | `https://babylog.mcsajans.com` | `https://bebiqa.app` |
+| Yerel sanal konak | `bebektakip.test` | `bebiqa.test` |
+| Sunucu `.env` → `PUBLIC_BASE_URL` | `http://bebektakip.test` | `http://bebiqa.test` |
+
+**Değişmeyenler, bilerek:**
+
+- **Veritabanı adı `bebektakip`.** Taban adresle ilgisi yok; değiştirmek yerelde
+  ve canlıda dump/restore gerektirirdi.
+- **Dosya yolları** (`C:\wamp64\www\bebektakip`, `C:\bebektakip`). Klasör adı
+  değişirse Android derlemesindeki 260 karakter sınırı yeniden ölçülmeli
+  (TEKNIK_DOKUMAN §16.1).
+- `src/core/config.ts` içindeki eski alan adı yalnızca **tarihsel** gerekçede
+  geçiyor (neden gömülü adres kaldırıldı).
+
+**Yerelde yapılması gereken, elle:** `hosts` dosyasına `127.0.0.1 bebiqa.test
+www.bebiqa.test` satırı ve Apache vhost'unda `ServerName bebiqa.test`
+(TEKNIK_DOKUMAN §17.3). Bu iki dosya depo dışındadır.

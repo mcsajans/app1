@@ -4,6 +4,7 @@ import { useConsentStore } from '../consents/useConsentStore';
 import { useInboxStore } from '../notifications/useInboxStore';
 import { useNotificationStore } from '../notifications/useNotificationStore';
 import { useModuleStore } from '../modules/useModuleStore';
+import { useEntitlementStore } from '../purchases/useEntitlementStore';
 import { useBabyStore } from '../stores/useBabyStore';
 
 export type RefreshScope = { includePrivate: boolean };
@@ -31,6 +32,13 @@ async function run(scope: RefreshScope): Promise<void> {
     // dar kapsamda tazelenir ki panelden yapılan değişiklik uygulamaya
     // en geç bir sonraki ön plana gelişte ulaşsın.
     { name: 'ads', go: () => useAdSettingsStore.getState().refresh() },
+    /*
+     * Reklamsızlık ÜRÜN tanımı — sistem geneli, oturumdan bağımsız. Sayfanın
+     * açık olup olmadığı panelden geliyor; dar kapsamda tazelenmesi, ürün
+     * yayından çekildiğinde sayfanın en geç bir sonraki ön plana gelişte
+     * kapanmasını sağlıyor.
+     */
+    { name: 'product', go: () => useEntitlementStore.getState().refreshProduct() },
   ];
 
   // Oturum gerektiren uçlar yalnızca giriş yapılmışken çağrılır.
@@ -58,6 +66,13 @@ async function run(scope: RefreshScope): Promise<void> {
        * gelişte gereksiz bir istek olurdu.
        */
       { name: 'inbox', go: () => useInboxStore.getState().refreshBadge() },
+      /*
+       * Reklamsızlık hakkı. Ön plana her gelişte tazeleniyor çünkü abonelik
+       * uygulama KAPALIYKEN yenileniyor, iptal ediliyor ya da ödeme hatasına
+       * düşüyor. Ağ yoksa görev hata verir ve önbellekteki hak geçerli kalır
+       * (en çok üç gün, bkz. OFFLINE_GRACE_MS).
+       */
+      { name: 'entitlement', go: () => useEntitlementStore.getState().refresh() },
     );
   }
 

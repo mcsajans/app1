@@ -52,12 +52,57 @@ sayfa, akış, hızlı kayıt, raporlar, hesap.
 - Modül kataloğu ve aktiflik mantığı: `src/core/modules/catalog.ts`
 - Yeni modül eklerken: kataloğa meta ekle → `moduleScreens.ts`'e ekranı bağla.
   Navigasyonda ve ana ekranda elle bir şey değiştirmek gerekmez.
+  İstisna: `homeSection: true` taşıyan modülün (bugün yalnızca `trackers`)
+  ızgarada kutusu yoktur; ana ekranda kendi bölümü çizilir ve detay ekranı
+  `RootNavigator.tsx`'e ayrı rota olarak eklenir.
+
+## Modüller (1.0.1) ve sağlık içeriği yasağı
+
+Açık modüller: emzirme, biberon, ek gıda, süt sağma (beslenme sekmeleri),
+uyku, bez, ninni & müzik, hatırlatıcılar, görevler, aile, günlük akış,
+raporlar ve **Takip Sistemi** (`trackers`). Ayrıntı: `TEKNIK_DOKUMAN.md` §22.
+
+Aşı, ilaç ve gelişim (kilo/boy/baş çevresi) modülleri 1.0.1'de Google Play
+politikası yüzünden **tamamen kaldırıldı** (uygulama, API, tablolar — göç
+`030`; gerekçe `modules_doc/yayinhatasi.md`). Uygulama kişisel geliştirici
+hesabıyla "günlük bakım rutini ve aile planlama" uygulaması olarak yayında:
+
+- Sağlık/tıbbi çağrışımlı modül, alan, görev türü, hatırlatıcı kategorisi,
+  bildirim metni, ikon veya örnek metin **eklemeyin** (aşı, ilaç, doktor,
+  alerji, pişik, kan grubu, prematüre, ölçüm/büyüme…).
+- **Takip Sistemi'nin veri alanları kullanıcı tanımlıdır** (tarih & saat,
+  metin, çoktan seçmeli, çoklu seçim, sayı — `trackerFields.ts`, göç 035).
+  Hazır alan, alan şablonu, örnek etiket/birim **eklemeyin**; yer tutucular
+  nötr kalır ("Alan adı", "Seçenek 1"). Yeni tablo `tracker_entries`
+  hesap silme ve bebek sıfırlama listelerinde.
+- **Takip Sistemi şablonsuz kalır:** hazır ad, şablon, öneri, ay bazlı
+  takvim ya da tıbbi alan (doz, doktor, yan etki) yoktur; her ad ve öğe
+  başlığı kullanıcı içeriğidir. Yer tutucu ve örneklerde yalnızca nötr
+  ifadeler ("Ör. Diş çıkarma, Kreş hazırlığı", "Ör. İlk adım").
+- Takip ikonları Material Design Icons'tan serbest aranır; sağlık ikonları
+  **iki yerde** engellenir: mobil `src/modules/trackers/iconCatalog.ts` ve
+  backend `src/lib/trackers.ts` (`BLOCKED_ICON_WORDS`). İki liste ve
+  eşleşme kuralı (`isAllowedGlyph` / `isAllowedIcon`) **birebir aynı**
+  tutulur; birini değiştiren ötekini de değiştirir.
+
+## Yasal metinler ve hesap silme
+
+- Gizlilik politikası, KVKK aydınlatma, açık rıza, kullanım şartları ve
+  hesap silme sayfalarının **kaynağı** kök dizindeki `sozlesmeler.md`'dir.
+  1.0.1 metinleri canlıya göç `033_legal_texts_1_0_1.sql` ile gider; metin
+  değişecekse önce `sozlesmeler.md` düzenlenir. Onay metni anlamca
+  değişirse `consents.version` artırılır (kullanıcıya yeniden onay sorulur).
+- Hesap silme: `DELETE /api/v1/auth/me` (şifreyle), mobilde Ayarlar >
+  Veriler > "Hesabımı sil" (`src/components/DeleteAccountSheet.tsx`). Yeni
+  bir tablo kullanıcıya veya bebeğe bağlanıyorsa backend
+  `src/lib/accountDeletion.ts` listelerine ve bebek sıfırlama adımlarına
+  (`RESET_STEPS`) eklenmelidir (`TEKNIK_DOKUMAN.md` §24).
 
 ## Sistem geneli ayarlar yönetim panelinden gelir
 
 Modül aktifliği, logolar ve **reklam ayarları** `.env`'de değil sunucudaki
 veritabanında durur; yazan tek yer yönetim panelidir
-(`C:\wamp64\wwwebektakip`, `/admin`). İstemci bunları açık uçlardan okur
+(`C:\wamp64\www\bebektakip`, `/admin`). İstemci bunları açık uçlardan okur
 ve SQLite'ta önbellekler:
 
 - Modüller: `GET /modules` → `src/core/modules/useModuleStore.ts`

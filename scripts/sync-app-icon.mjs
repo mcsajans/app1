@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Varsayılan canlı sunucu; yerel kurulumda `BEBIQA_API` ile ezilir
-// (örn. BEBIQA_API=http://bebektakip.test node scripts/sync-app-icon.mjs).
-const API = process.env.BEBIQA_API ?? 'https://babylog.mcsajans.com';
+// (örn. BEBIQA_API=http://bebiqa.test node scripts/sync-app-icon.mjs).
+const API = process.env.BEBIQA_API ?? 'https://www.bebiqa.app';
 
 /**
  * Logo doğrudan kopyalanmaz: kare bir tuvale ortalanıp kenarlarda boşluk

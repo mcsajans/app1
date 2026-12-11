@@ -9,7 +9,7 @@ import { familyService } from '../../core/api/modules';
 import { navigateTo } from '../../core/navigation/navigationRef';
 import { refreshAll } from '../../core/sync/refreshAll';
 import { useBabyStore } from '../../core/stores/useBabyStore';
-import { calcAge, calcCorrectedAge } from '../../core/utils/age';
+import { calcAge } from '../../core/utils/age';
 import { Icon } from '../../components/Icon';
 import { colors, moduleTint, radius, spacing, typography } from '../../core/theme';
 import type { Baby, Permission } from '../../core/types';
@@ -250,10 +250,6 @@ export default function BabiesScreen() {
         <Card>
           {babies.map((b) => {
             const active = b.id === selectedId;
-            const corrected = calcCorrectedAge(b.birthDate, {
-              isPremature: b.isPremature,
-              gestationalAgeWeeks: b.gestationalAgeWeeks,
-            });
             // Salt okuyan üyeye düzenleme yolu hiç gösterilmez.
             const canEdit = b.myPermission !== 'viewer';
             return (
@@ -273,7 +269,6 @@ export default function BabiesScreen() {
                   </Text>
                   <Text style={s.detail} numberOfLines={1}>
                     {calcAge(b.birthDate).label}
-                    {corrected ? ` · düzeltilmiş ${corrected.label}` : ''}
                     {' · '}
                     {GENDER_LABELS[b.gender] ?? b.gender}
                   </Text>

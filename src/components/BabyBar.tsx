@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { imageSource } from '../core/api/assets';
 import { useBabyStore } from '../core/stores/useBabyStore';
-import { calcAge, calcCorrectedAge } from '../core/utils/age';
+import { calcAge } from '../core/utils/age';
 import { Icon } from './Icon';
 import { NotificationBell } from './NotificationBell';
 import { colors, radius, shadow, spacing, typography } from '../core/theme';
@@ -26,15 +26,10 @@ import type { Baby } from '../core/types';
  * (bkz. App.tsx), böylece çift boşluk oluşmaz.
  */
 
-/** Gerçek yaş birincildir; prematürede düzeltilmiş yaş etiketle eklenir (§14.1.1). */
+/** Doğum tarihinden hesaplanan yaş. */
 function ageLabel(baby: Baby | null): string {
   if (!baby) return 'Bebek profili yok';
-  const actual = calcAge(baby.birthDate).label;
-  const corrected = calcCorrectedAge(baby.birthDate, {
-    isPremature: baby.isPremature,
-    gestationalAgeWeeks: baby.gestationalAgeWeeks,
-  });
-  return corrected ? `Yaş: ${actual} · düzeltilmiş ${corrected.label}` : `Yaş: ${actual}`;
+  return `Yaş: ${calcAge(baby.birthDate).label}`;
 }
 
 export function BabyAvatar({ baby, size = 52 }: { baby: Baby | null; size?: number }) {

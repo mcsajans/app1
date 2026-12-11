@@ -59,7 +59,7 @@ type ConsentStore = {
 
 /**
  * Sayfa adresi sunucunun kendi `PUBLIC_BASE_URL` değeriyle geliyor
- * (ör. `http://bebektakip.test/...`), istemci ise başka bir origin'e
+ * (ör. `http://bebiqa.test/...`), istemci ise başka bir origin'e
  * bağlanabiliyor. `toDeviceUrl` bunu cihazın ulaşabildiği adrese taşır —
  * yüklenen görsellerde olduğu gibi.
  */

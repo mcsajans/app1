@@ -21,7 +21,7 @@ import { API_CANONICAL_ORIGIN, API_HEADERS, API_REQUEST_ORIGIN } from '../config
  * değişkenleri paketleme sırasında koda gömülüyor, yani uygulama bir kanonik
  * adresle derlenip sunucu sonradan başka bir `PUBLIC_BASE_URL` ile çalışmaya
  * başlayabiliyor. O durumda 2. kural eşleşmiyor, adres olduğu gibi geçiyor ve
- * cihaz `http://bebektakip.test/...` adresini çözmeye çalışıp başarısız
+ * cihaz `http://bebiqa.test/...` adresini çözmeye çalışıp başarısız
  * oluyordu. Müzik çalar bu yüzden hiç başlamıyordu — hata da göstermeden,
  * çünkü çözümlenemeyen konak sessiz bir ağ hatası üretiyor.
  *

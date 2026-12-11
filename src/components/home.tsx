@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Icon, type IconName } from './Icon';
+import { Icon, LibraryIcon, type IconName } from './Icon';
 import { colors, radius, shadow, spacing, typography } from '../core/theme';
 
 /**
@@ -101,29 +101,61 @@ export function StatusCard({
 
 /* ──────────────────────── Hızlı İşlemler ──────────────────────── */
 
-/** Izgara kutusu: büyük pastel kare, altında başlık. */
+/**
+ * Izgara kutusu: büyük pastel kare, altında başlık.
+ *
+ * `badge` ve `alert` yalnızca Takip Sistemi karelerinde kullanılıyor: sağ alt
+ * köşede küçük bir ilerleme etiketi ("3/8") ve sağ üstte gecikme noktası.
+ * İkisi de kutunun İÇİNDE durur ki ızgaranın ölçüsü Hızlı İşlemler ile aynı
+ * kalsın.
+ */
 export function ModuleTile({
   tint,
   icon,
   label,
+  glyph,
   onPress,
+  onLongPress,
+  badge,
+  alert,
+  accessibilityHint,
 }: {
   tint: string;
   icon: IconName;
   label: string;
+  /** Verilirse `icon` yerine kütüphaneden bu ad çizilir (kullanıcının seçtiği takip sistemi ikonu). */
+  glyph?: string;
   onPress: () => void;
+  /** İsteğe bağlı: basılı tutunca (ör. takip sistemi kutusunda Düzenle/Sil menüsü). */
+  onLongPress?: () => void;
+  badge?: string | null;
+  alert?: boolean;
+  accessibilityHint?: string;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       style={({ pressed }) => [s.tile, pressed && s.pressed]}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
     >
       <View style={[s.tileBox, { backgroundColor: tint }]}>
         {/* Pastel kutunun üstünde koyu çizgi ikon: dolu ikonlar ağır
             duruyordu (bkz. components/Icon.tsx). */}
-        <Icon name={icon} size={32} color={colors.text} />
+        {glyph ? (
+          <LibraryIcon glyph={glyph} size={32} color={colors.text} />
+        ) : (
+          <Icon name={icon} size={32} color={colors.text} />
+        )}
+        {badge ? (
+          <View style={s.tileBadge}>
+            <Text style={s.tileBadgeText}>{badge}</Text>
+          </View>
+        ) : null}
+        {alert ? <View style={s.tileAlert} /> : null}
       </View>
       <Text style={s.tileLabel} numberOfLines={2}>
         {label}
@@ -155,19 +187,6 @@ const SUBTYPE_LABELS: Record<string, string> = {
   kaka: 'Kaka',
   karisik: 'Çiş + kaka',
   kuru: 'Kuru',
-  /*
-   * İlaç dozu (Modül 16): `subtype` ilacın BİRİMİ.
-   *
-   * Önce biçim (şurup/damla…) taşınıyordu, ama görünüm harmanlama sorunu
-   * yüzünden düz sütunlara indirgenince (migrations/027) birim daha
-   * kullanışlı oldu: kart "Parol Şurup · 4 ml" yazabiliyor.
-   */
-  ml: 'ml',
-  mg: 'mg',
-  damla: 'damla',
-  adet: 'adet',
-  olcek: 'ölçek',
-  doz: 'doz',
 };
 
 export function subtypeLabel(subtype: string | null | undefined): string | undefined {
@@ -284,6 +303,27 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow.card,
+  },
+  tileBadge: {
+    position: 'absolute',
+    right: 5,
+    bottom: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+  },
+  tileBadgeText: { fontSize: 10, fontWeight: '700', color: colors.text },
+  tileAlert: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.danger,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
   },
   tileLabel: {
     ...typography.tiny,

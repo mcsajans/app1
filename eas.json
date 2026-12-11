@@ -23,7 +23,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://babylog.mcsajans.com"
+        "EXPO_PUBLIC_API_URL": "https://www.bebiqa.app"
       }
     },
     "preview-simulator": {
@@ -32,7 +32,7 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://babylog.mcsajans.com"
+        "EXPO_PUBLIC_API_URL": "https://www.bebiqa.app"
       }
     },
     "production": {
@@ -41,7 +41,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://babylog.mcsajans.com"
+        "EXPO_PUBLIC_API_URL": "https://www.bebiqa.app"
       }
     }
   },

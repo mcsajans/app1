@@ -254,11 +254,7 @@ export default function ReportsScreen() {
             <View style={s.tiles}>
               <StatTile label="Toplam" value={String(sum?.diaper.count ?? 0)} />
               <StatTile label="Çiş / Kaka" value={`${sum?.diaper.wet_count ?? 0}/${sum?.diaper.dirty_count ?? 0}`} />
-              <StatTile
-                label="Pişikli"
-                value={String(sum?.diaper.rash_count ?? 0)}
-                tone={(sum?.diaper.rash_count ?? 0) > 0 ? 'warn' : 'neutral'}
-              />
+              <StatTile label="Günlük ort." value={String(Math.round((sum?.diaper.avg_per_day ?? 0) * 10) / 10).replace('.', ',')} />
             </View>
           </>
         )}

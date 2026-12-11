@@ -51,19 +51,13 @@ export function alertKindOf(data: unknown): AlertKind | null {
   switch (kind) {
     case 'reminder':
       return 'reminder';
+    // Takip Sistemi kendi sesiyle (kanalı `trackers_v2`, ses `bildirim7`).
+    case 'tracker':
+      return 'tracker';
     case 'task':
       // Gecikme merdiveninin bildirimleri `overdue` taşıyor (`taskAlarms.ts`);
       // ses görev saatinin kendi sesinden ayrı olmalı (§2.1).
       return record.overdue === true ? 'taskOverdue' : 'taskDue';
-    case 'vaccine': {
-      /*
-       * Şartname: aşı uyarısı 2 tekrar, **aşı süresinde** 4 tekrar (§2.1).
-       * "Aşı süresi" = ofseti 0 olan uyarı, yani randevu anı; 7/2/1 gün
-       * öncesi ön uyarıdır.
-       */
-      const offset = typeof record.offsetMin === 'number' ? record.offsetMin : null;
-      return offset === 0 ? 'vaccineDay' : 'vaccine';
-    }
     default:
       return null;
   }

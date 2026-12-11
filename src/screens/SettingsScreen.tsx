@@ -1,13 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ApiError, checkHealth } from '../core/api';
 import { useAuthStore } from '../core/auth/useAuthStore';
-import { API_BASE_URL, API_CANONICAL_BASE_URL, APP_NAME, APP_VERSION, DB_NAME } from '../core/config';
 import { useBabyStore } from '../core/stores/useBabyStore';
-import { activeModules } from '../core/modules/catalog';
-import { useModuleStore } from '../core/modules/useModuleStore';
-import { MODULE_SCREENS } from '../core/navigation/moduleScreens';
+import { usePagesStore } from '../core/pages/usePagesStore';
 import {
   PERMISSIONS, usePermissionStore, type PermissionState,
 } from '../core/permissions/usePermissionStore';
@@ -15,6 +11,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { colors, spacing, typography } from '../core/theme';
 import { Button, Card, Screen, SectionTitle } from '../components/ui';
 import { ResetDataSheet } from '../components/ResetDataSheet';
+import { DeleteAccountSheet } from '../components/DeleteAccountSheet';
 
 /**
  * Ayarlar.
@@ -31,12 +28,20 @@ import { ResetDataSheet } from '../components/ResetDataSheet';
  */
 export default function SettingsScreen() {
   const [resetOpen, setResetOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const babies = useBabyStore((s) => s.babies);
-  const moduleStates = useModuleStore((st) => st.states);
   const user = useAuthStore((s) => s.user);
-  const apiStatus = useApiStatus();
 
-  const openCount = activeModules(moduleStates).filter((m) => MODULE_SCREENS[m.key]).length;
+  const legalPages = usePagesStore((st) => st.items);
+  const hydratePages = usePagesStore((st) => st.hydrate);
+  const refreshPages = usePagesStore((st) => st.refresh);
+
+  // Önce önbellek (ağ beklemeden kart dolsun), sonra tazeleme. Tazeleme
+  // başarısızsa önbellekteki liste kalır; ağı olmayan kullanıcıyı gizlilik
+  // politikasından mahrum bırakmamak için hata yüzeye çıkarılmıyor.
+  useEffect(() => {
+    void hydratePages().then(() => refreshPages().catch(() => {}));
+  }, [hydratePages, refreshPages]);
 
   const permStatuses = usePermissionStore((st) => st.statuses);
   const askPermission = usePermissionStore((st) => st.ask);
@@ -76,18 +81,43 @@ export default function SettingsScreen() {
         ))}
       </Card>
 
-      <SectionTitle hint="Hangi modüllerin açık olduğu sistem yöneticisi tarafından belirlenir.">
-        Ortam
+      {/*
+        Yasal metinler. Google Play, gizlilik politikasına uygulamanın
+        İÇİNDEN ulaşılabilmesini bekliyor.
+
+        Liste `GET /pages` ucundan geliyor; hangi sayfaların görüneceği
+        yönetim panelinde "Uygulamada göster" kutusuyla seçilir. Burada
+        sabit bir bağlantı listesi tutulsaydı, yeni bir hukuki metin
+        eklemek uygulamayı yeniden derlemeyi gerektirirdi.
+
+        Metin uygulama içinde çizilmiyor, cihazın tarayıcısında açılıyor:
+        gövdeyi burada işlemek, sunucudaki sınırlı Markdown işleyicisini
+        ikinci kez yazmak olurdu.
+      */}
+      <SectionTitle hint="Metinler yönetim panelinden yazılır; bağlantılar her zaman güncel hâli açar.">
+        Yasal
       </SectionTitle>
       <Card>
-        <Info label="Uygulama" value={`${APP_NAME} v${APP_VERSION}`} />
-        <Info label="Açık modül" value={`${openCount}`} />
-        <Info label="Yerel veritabanı" value={`${DB_NAME} (SQLite)`} />
-        <Info label="API adresi" value={API_CANONICAL_BASE_URL} />
-        <Info label="Bağlantı" value={API_BASE_URL} />
-        <Pressable onPress={apiStatus.recheck}>
-          <Info label="API durumu" value={apiStatus.label} />
-        </Pressable>
+        {legalPages.length === 0 ? (
+          <Text style={styles.legalEmpty}>
+            Yasal metinler yüklenemedi. İnternet bağlantını kontrol edip bu ekranı
+            yeniden aç.
+          </Text>
+        ) : (
+          legalPages.map((page) => (
+            <Pressable
+              key={page.slug}
+              style={styles.legalRow}
+              accessibilityRole="link"
+              accessibilityLabel={`${page.title} — tarayıcıda açılır`}
+              onPress={() => void Linking.openURL(page.url)}
+            >
+              <Icon name="legal" size={20} color={colors.textSoft} />
+              <Text style={styles.legalTitle}>{page.title}</Text>
+              <Icon name="chevron" size={20} color={colors.textFaint} />
+            </Pressable>
+          ))
+        )}
       </Card>
 
       {/*
@@ -95,19 +125,33 @@ export default function SettingsScreen() {
         tepesinde yanlışlıkla dokunulabilecek bir yerde olmamalı. Düğmeye
         basmak hiçbir şey silmez, yalnızca onay penceresini açar.
       */}
-      <SectionTitle hint="Bebeğin profili ve aile üyeleri silinmez; yalnızca girilen kayıtlar temizlenir.">
+      <SectionTitle hint="Geri alınamayan işlemler; her biri önce açıklama ve onay ister.">
         Veriler
       </SectionTitle>
       <Card>
         <Text style={styles.resetText}>
-          Seçtiğin bebeğe ait tüm kayıtları (beslenme, uyku, bez, sağma, görev,
-          hatırlatıcı ve aşı) kalıcı olarak siler. Bu işlem geri alınamaz.
+          Seçtiğin bebeğe ait tüm kayıtları (beslenme, uyku, bez, sağma, görev
+          ve hatırlatıcı) kalıcı olarak siler. Bu işlem geri alınamaz.
         </Text>
         <View style={styles.resetGap} />
         <Button label="Verileri sıfırla" variant="danger" onPress={() => setResetOpen(true)} />
+
+        {/*
+          Hesap silme (Google Play: uygulama içi hesap ve veri silme).
+          "Verileri sıfırla"nın hemen altında, aynı bölümde. Düğme yalnızca
+          açıklama + şifre + son onay isteyen pencereyi açar.
+        */}
+        <View style={styles.resetDivider} />
+        <Text style={styles.resetText}>
+          Hesabını, kişisel bilgilerini ve oluşturduğun tüm bebek profillerini (aileyle
+          paylaşılanlar dahil) kayıtlarıyla kalıcı olarak siler.
+        </Text>
+        <View style={styles.resetGap} />
+        <Button label="Hesabımı sil" variant="danger" onPress={() => setDeleteOpen(true)} />
       </Card>
 
       <ResetDataSheet visible={resetOpen} onClose={() => setResetOpen(false)} />
+      <DeleteAccountSheet visible={deleteOpen} onClose={() => setDeleteOpen(false)} />
     </Screen>
   );
 }
@@ -163,40 +207,6 @@ function PermissionRow({
   );
 }
 
-/**
- * `GET /api/v1/health` ile sunucuya erişilebildiğini doğrular.
- * Satıra dokunulduğunda yeniden denenir.
- */
-function useApiStatus() {
-  const [label, setLabel] = useState('kontrol ediliyor…');
-  const [attempt, setAttempt] = useState(0);
-
-  const recheck = useCallback(() => {
-    setLabel('kontrol ediliyor…');
-    setAttempt((n) => n + 1);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    checkHealth()
-      .then((data) => {
-        if (!cancelled) setLabel(`bağlı (${data.status} · ${data.api})`);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const reason = err instanceof ApiError ? err.code : 'BİLİNMEYEN_HATA';
-        setLabel(`bağlanamadı — ${reason} (yenilemek için dokun)`);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
-  return { label, recheck };
-}
-
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.infoRow}>
@@ -211,6 +221,11 @@ function Info({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   resetText: { ...typography.small, color: colors.textSoft, lineHeight: 19 },
   resetGap: { height: spacing.sm },
+  resetDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginVertical: spacing.md,
+  },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -219,6 +234,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   infoLabel: { ...typography.small, color: colors.textSoft },
+
+  // ── yasal metin satırı ──
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  legalTitle: { ...typography.body, color: colors.text, flex: 1 },
+  legalEmpty: { ...typography.small, color: colors.textSoft, lineHeight: 19 },
 
   // ── izin satırı ──
   permRow: {

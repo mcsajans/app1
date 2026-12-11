@@ -214,3 +214,29 @@ export async function removeMine(alarms: DeviceAlarm[]): Promise<DeviceAlarm[]> 
   await Promise.all(mine.map((a) => removeEvent(a)));
   return alarms.filter((a) => a.device_uuid !== me);
 }
+
+/**
+ * Uygulamanın açtığı "Bebiqa" takvimini tümüyle siler (hesap silme).
+ *
+ * Etkinlikleri tek tek silmek, kimlikleri tutan görev/hatırlatıcı satırlarına
+ * ihtiyaç duyardı — hesap silinince onlar sunucuda ya gitti ya da artık bu
+ * kullanıcıya ait değil. Uygulamanın yazdığı her etkinlik kendi takviminde
+ * durduğu için (`ensureCalendar`) takvimi silmek hepsini birden kaldırır ve
+ * kullanıcının asıl takvimine dokunmaz.
+ *
+ * İzin yoksa hiçbir şey yapmaz ve sistem istemi açmaz; hiç `throw` etmez.
+ * iOS 17+ salt-yazma izninde takvimler listelenemiyor — o durumda sessizce
+ * geçilir.
+ */
+export async function removeAppCalendar(): Promise<number> {
+  if (Platform.OS === 'web') return 0;
+  if ((await getCalendarPermission()) !== 'granted') return 0;
+  try {
+    const calendars = await Calendar.getCalendars(Calendar.EntityTypes.EVENT);
+    const ours = calendars.filter((c) => c.title === CALENDAR_TITLE && c.allowsModifications);
+    await Promise.all(ours.map((c) => c.delete().catch(() => undefined)));
+    return ours.length;
+  } catch {
+    return 0;
+  }
+}

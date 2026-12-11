@@ -15,6 +15,13 @@ import type { QuietHour } from '../api/modules';
 import {
   interstitialUnitId, useAdSettingsStore, type AdConfig, type AdTrigger,
 } from './useAdSettingsStore';
+/*
+ * Hak kapısı ayrı dosyada (`suppression.ts`): oraya koymak, bu servisin
+ * `useEntitlementStore`u doğrudan import etmesini önlüyor ve üç çağrı
+ * yerinin (SDK başlatma, geçiş reklamı, banner) tek bir soruya sormasını
+ * sağlıyor.
+ */
+import { adsSuppressed, subscribeAdsSuppressed } from './suppression';
 
 /**
  * Geçiş reklamı (AdMob interstitial) servisi — `modules_doc/Reklam.md` §2.
@@ -252,6 +259,18 @@ async function runInit(): Promise<boolean> {
   // ayağa kaldırmak boşa açılış süresi ve gereksiz ağ isteği.
   if (!cfg.enabled) return false;
 
+  /*
+   * Kullanıcının reklamsızlık hakkı varsa SDK HİÇ başlatılmaz
+   * (reklam-kaldirma.md §4.2). "Başlat ama gösterme" yetmezdi: başlatma UMP
+   * izin ekranını açıyor ve iOS'ta ATT soruyor — parasını reklam görmemek
+   * için ödemiş kullanıcıya reklam izni sormak hem anlamsız hem rahatsız
+   * edici olurdu.
+   *
+   * `initialized` false kaldığı için hak bittiğinde sonraki çağrı yeniden
+   * dener; ters yönü `watchEntitlement()` tetikliyor.
+   */
+  if (adsSuppressed()) return false;
+
   try {
     await MobileAds().setRequestConfiguration({
       tagForChildDirectedTreatment: cfg.child_directed,
@@ -377,6 +396,29 @@ export function watchAdSettings(): () => void {
   });
 }
 
+/**
+ * Reklamsızlık hakkının değişimini izler. `App.tsx` kabuğunda bir kez çağrılır.
+ *
+ * `watchAdSettings`in hak tarafındaki eşi ve **iki yönü de** çalıştırıyor:
+ *
+ *  - Hak **verildiğinde** bekleyen gecikmeli gösterim iptal edilir. Olmasaydı
+ *    satın almadan hemen önce tetiklenen reklam, ödeme bittikten sonra bir kez
+ *    daha açılırdı — kullanıcının parasını verdiği şeyin ilk işi reklam
+ *    göstermek olurdu.
+ *  - Hak **bittiğinde** SDK başlatılır. Hak varken `initAds()` hiçbir şey
+ *    yapmıyor ve `initialized` false kalıyor; abonelik bitince reklamların
+ *    geri gelmesi için bu çağrı şart (§4.2 "ters yön").
+ */
+export function watchEntitlement(): () => void {
+  return subscribeAdsSuppressed((suppressed) => {
+    if (suppressed) {
+      clearPending();
+      return;
+    }
+    void initAds();
+  });
+}
+
 /* ──────────────────────────── güvenlik kapıları ──────────────────────────── */
 
 /**
@@ -414,6 +456,9 @@ function canShowNow(trigger: AdTrigger): boolean {
 
   // Panel ayarı: ana anahtar, tetikleyici seçimi, birim kimliği.
   if (!useAdSettingsStore.getState().shouldShowFor(trigger)) return false;
+  // Kullanıcının hakkı: panel ayarından BAĞIMSIZ bir kapı. Gecikme dolduğunda
+  // yeniden bakılıyor çünkü hak o arada verilmiş ya da bitmiş olabilir.
+  if (adsSuppressed()) return false;
   if (!canRequestAds) return false;
   if (!withinFrequencyCap(cfg)) return false;
 
@@ -504,6 +549,8 @@ export function showAdAfterAction(trigger: AdTrigger = 'save', opts: AdOptions =
   // Tetikleme anında da bakılıyor — kapalı bir sistemde boşuna zamanlayıcı
   // kurmamak için. Asıl karar gecikme dolduğunda yeniden verilir.
   if (!useAdSettingsStore.getState().shouldShowFor(trigger)) return;
+  // Reklamsız kullanıcıda zamanlayıcı bile kurulmuyor.
+  if (adsSuppressed()) return;
 
   // SDK henüz başlatılmadıysa (uygulama kapalı ayarla açıldı, panel sonradan
   // açtı) burada başlatılır; bu gösterime yetişmezse sonrakine yetişir.

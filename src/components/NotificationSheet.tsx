@@ -29,7 +29,6 @@ const DURATION = 200;
  * görüyor ve tür bir bakışta tanınıyor.
  */
 const TYPE_TINT: Record<NotificationType, string> = {
-  vaccine: moduleTint.vaccines,
   task: moduleTint.tasks,
   reminder: moduleTint.reminders,
   routine: moduleTint.timeline,
@@ -159,8 +158,8 @@ export function NotificationSheet({
             <Icon name="bell" size={44} color={colors.textFaint} />
             <Text style={s.emptyTitle}>Henüz bildirim yok</Text>
             <Text style={s.emptyDetail}>
-              Aileden biri kayıt eklediğinde, sana görev atandığında ya da aşı
-              randevusu girildiğinde burada görünür.
+              Aileden biri kayıt eklediğinde ya da sana bir görev atandığında
+              burada görünür.
             </Text>
           </View>
         ) : (

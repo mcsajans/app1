@@ -19,7 +19,6 @@ export const REACTION_LABELS: Record<string, string> = {
   loved: 'Sevdi',
   neutral: 'Nötr',
   disliked: 'Sevmedi',
-  allergic: 'Alerji',
 };
 
 export const UNIT_LABELS: Record<string, string> = {

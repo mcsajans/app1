@@ -42,10 +42,8 @@ export type AlertKind =
   | 'taskDue'
   /** Görev gecikti — tamamlanana kadar tekrarlar. */
   | 'taskOverdue'
-  /** Aşı ön uyarısı (7/2/1 gün önce). */
-  | 'vaccine'
-  /** Aşı günü geldi. */
-  | 'vaccineDay';
+  /** Takip Sistemi: öğe günü yaklaştı ya da tekrarlayan hatırlatma. */
+  | 'tracker';
 
 export type AlertSpec = {
   /**
@@ -106,28 +104,23 @@ export const ALERTS: Readonly<Record<AlertKind, AlertSpec>> = {
     repeat: 4,
     label: 'Gecikmiş görev',
   },
-  vaccine: {
-    asset: require('../../../assets/notification/bildirim4.mp3'),
-    file: 'bildirim4.mp3',
-    repeat: 2,
-    label: 'Aşı uyarısı',
-  },
   /*
-   * Aynı dosya, farklı tekrar sayısı: şartname "2 tekrar (aşı süresinde 4
-   * tekrar)" diyor. Ayrı bir `AlertKind` olması şart, çünkü tekrar sayısı
-   * sesin kendisine değil **olaya** bağlı.
+   * Takip Sistemi kendi sesini taşır: önceden hatırlatıcı sesini
+   * (`bildirim2`) paylaşıyordu ve beslenme hatırlatıcısıyla karışıyordu.
+   * `bildirim7` (3,1 sn) zaten paketli ve boştaydı — yeni derleme gerekmez.
    */
-  vaccineDay: {
-    asset: require('../../../assets/notification/bildirim4.mp3'),
-    file: 'bildirim4.mp3',
-    repeat: 4,
-    label: 'Aşı günü',
+  tracker: {
+    asset: require('../../../assets/notification/bildirim7.mp3'),
+    file: 'bildirim7.mp3',
+    repeat: 3,
+    label: 'Takip hatırlatması',
   },
 };
 
 /*
- * `bildirim7.mp3` kütüphanede duruyor ama şartnamenin §2.1 tablosunda
- * karşılığı yok — hiçbir olaya bağlı değil. Dosya bilinçli olarak
+ * `bildirim4.mp3` kütüphanede duruyor ama şartnamenin §2.1 tablosunda
+ * karşılığı yok — hiçbir olaya bağlı değil (`bildirim7` Takip Sistemi'ne
+ * atandı). Dosya bilinçli olarak
  * paketleniyor (`app.json` → `sounds`): bir olaya atanması gerektiğinde
  * yeniden derleme gerekmesin. Kullanılmadığı sürece sessiz kalır.
  */

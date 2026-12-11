@@ -12,10 +12,6 @@ export type FeedType =
 export type SleepType = 'night' | 'nap';
 export type RecordStatus = 'running' | 'paused' | 'completed';
 
-/** Sunucudaki ENUM ile birebir; serbest metin kabul edilmez. */
-export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', '0+', '0-'] as const;
-export type BloodType = (typeof BLOOD_TYPES)[number];
-
 export type Baby = {
   id: number;
   syncUuid: string;
@@ -24,14 +20,6 @@ export type Baby = {
   gender: Gender;
   birthDate: string;        // YYYY-MM-DD
   birthTime: string | null; // HH:mm[:ss]
-  /** Gram, tam sayı — kg dönüşümünde kayıp olmaması için (bkz. §14.0). */
-  birthWeightG: number | null;
-  birthHeightCm: number | null;
-  headCircumferenceCm: number | null;
-  isPremature: boolean;
-  /** Prematüre ise dolu; düzeltilmiş yaş bundan hesaplanır. */
-  gestationalAgeWeeks: number | null;
-  bloodType: BloodType | null;
   note: string | null;
   photoPath: string | null;
   /** Sunucunun verdiği mutlak adres; cihaz origin'ine çevrilerek kullanılır. */

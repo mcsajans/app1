@@ -30,12 +30,31 @@ export const endpoints = {
   adsConfig: '/ads/config',
 
   /**
+   * Reklamsizlik urun tanimi — panelden yazilir (`/admin/purchases`).
+   * `adsConfig` gibi kimlik dogrulamasi ISTEMEZ: sayfanin gorunup
+   * gorunmeyecegine karar vermek icin gerekiyor ve iceride sir yok.
+   */
+  purchases: {
+    product: '/purchases/product',
+  },
+
+  /**
+   * Kullanicinin reklamsizlik hakki. Kimlik dogrulamasi ISTER — `adsConfig`
+   * sistem geneliydi, bu kisiye ozel.
+   */
+  entitlements: {
+    me: '/entitlements/me',
+  },
+
+  /**
    * Yasal onaylar — KVKK aydınlatma beyanı ve açık rıza (sunucu:
    * `migrations/022`). Tanımlar yönetim panelinden yazılır.
    *
    * `list` kimlik doğrulaması İSTEMEZ: kutucuklar kayıt ekranında, yani
    * hesap daha yokken gösteriliyor.
    */
+  /** Uygulamada gosterilecek yasal sayfalar (panelden secilir). */
+  pages: '/pages',
   consents: {
     list: '/consents',
     mine: '/consents/me',
@@ -49,6 +68,11 @@ export const endpoints = {
     logout: '/auth/logout',
     logoutAll: '/auth/logout-all',
     me: '/auth/me',
+    /**
+     * `DELETE` + `{ password }` — hesabı ve kişisel verileri kalıcı siler
+     * (Google Play: uygulama içi hesap silme). Yanlış şifre 422 döner.
+     */
+    deleteAccount: '/auth/me',
     password: '/auth/me/password',
     /** Sıfırlama kodunu e-postayla ister; hesabın varlığını sızdırmaz. */
     forgotPassword: '/auth/forgot-password',
@@ -133,20 +157,5 @@ export const endpoints = {
     read: (id: Id) => `/notifications/${id}/read`,
     readAll: '/notifications/read-all',
     remove: (id: Id) => `/notifications/${id}`,
-  },
-
-  /** Modül 14 — Aşı Takibi (TEKNIK_DOKUMAN.md §22.12). */
-  vaccines: {
-    ofBaby: (babyId: Id) => `/babies/${babyId}/vaccines`,
-    /**
-     * Sistem aşı kütüphanesi. Bebek bağlamı yok: liste herkeste aynı.
-     * Sunucuda `/vaccines/:id` kuralından ÖNCE tanımlı olmak zorunda, yoksa
-     * `library` metni `:id` kalıbına düşerdi.
-     */
-    library: '/vaccines/library',
-    detail: (id: Id) => `/vaccines/${id}`,
-    schedule: (id: Id) => `/vaccines/${id}/schedule`,
-    complete: (id: Id) => `/vaccines/${id}/complete`,
-    status: (id: Id) => `/vaccines/${id}/status`,
   },
 } as const;

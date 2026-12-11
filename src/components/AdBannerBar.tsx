@@ -5,7 +5,8 @@ import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads'
 
 import { Icon } from './Icon';
 import { initAds } from '../core/ads/adService';
-import { bannerAllowed, bannerUnitId, useAdSettingsStore } from '../core/ads/useAdSettingsStore';
+import { bannerUnitId, useAdSettingsStore } from '../core/ads/useAdSettingsStore';
+import { useBannerVisible } from '../core/ads/suppression';
 import { useBannerStore } from '../core/ads/useBannerStore';
 import { colors, spacing, typography } from '../core/theme';
 
@@ -49,9 +50,16 @@ export function AdBannerBar() {
    * başarısız olurdu. Çağrı bedava: `initAds` ikinci kez çağrıldığında
    * hiçbir şey yapmıyor.
    */
+  /*
+   * Hak kapısı dahil tek soru: panel açık mı VE kullanıcının reklamsızlık
+   * hakkı yok mu (reklam-kaldirma.md §4.2). Kanca sürümü kullanılıyor ki
+   * abonelik bittiğinde ya da başladığında çubuk kendiliğinden gelsin/gitsin.
+   */
+  const visible = useBannerVisible(config);
+
   useEffect(() => {
-    if (bannerAllowed(config)) void initAds();
-  }, [config]);
+    if (visible) void initAds();
+  }, [visible]);
 
   const unitId = config.use_test_ids ? TestIds.BANNER : bannerUnitId(config);
 
@@ -62,7 +70,7 @@ export function AdBannerBar() {
    * değer bir yere sızmıyor — render sırasında depoya yazmamak için
    * (React derleyicisinin saflık kuralı) bilerek böyle.
    */
-  if (!bannerAllowed(config) || failed || !unitId) return null;
+  if (!visible || failed || !unitId) return null;
 
   return (
     <View style={[s.bar, { paddingBottom: insets.bottom }]}>

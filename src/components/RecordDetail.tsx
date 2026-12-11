@@ -16,9 +16,8 @@ const DURATION = 200;
 export type DetailStat = { label: string; value: string; hint?: string; tone?: 'neutral' | 'warn' | 'good' };
 
 /**
- * Kaydın nasıl girildiği. `notification` ve `task` ilaç modülünden (Modül 16)
- * geliyor: doz, bildirimdeki "Verildi" düğmesinden ya da tamamlanan bir
- * görevden de yazılabiliyor ve bu ayrım denetim izinde görünmeli.
+ * Kaydın nasıl girildiği. Kayıt bildirimdeki bir düğmeden ya da tamamlanan
+ * bir görevden de yazılabiliyor ve bu ayrım denetim izinde görünmeli.
  */
 const ENTRY_SOURCE_LABEL: Record<NonNullable<AuditFields['entry_source']>, string> = {
   timer: 'Kronometreyle',
@@ -38,7 +37,7 @@ export type RecordDetail = {
   stats?: DetailStat[];
   rows?: DetailRow[];
   note?: string | null;
-  /** Uyarı kutusu: alerji, şiddetli pişik gibi dikkat çekmesi gereken durumlar. */
+  /** Uyarı kutusu: kayıtta dikkat çekmesi gereken bir durum varsa. */
   warning?: string | null;
   audit?: AuditFields;
   recordId?: number;

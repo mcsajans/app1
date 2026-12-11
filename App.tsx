@@ -11,14 +11,17 @@ import {
 
 import { migrate } from './src/core/db';
 import { useAuthStore } from './src/core/auth/useAuthStore';
-import { initAds, watchAdSettings } from './src/core/ads/adService';
-import { bannerAllowed, useAdSettingsStore } from './src/core/ads/useAdSettingsStore';
+import { initAds, watchAdSettings, watchEntitlement } from './src/core/ads/adService';
+import { useAdSettingsStore } from './src/core/ads/useAdSettingsStore';
+import { useBannerVisible } from './src/core/ads/suppression';
+import { useEntitlementStore } from './src/core/purchases/useEntitlementStore';
 import { useBrandingStore } from './src/core/branding/useBrandingStore';
 import { useConsentStore } from './src/core/consents/useConsentStore';
 import { MODULE_BY_KEY } from './src/core/modules/catalog';
 import { useModuleStore } from './src/core/modules/useModuleStore';
 import { useInboxStore } from './src/core/notifications/useInboxStore';
 import { startForegroundAlerts } from './src/core/notifications/foregroundAlerts';
+import { purgeLegacyNotifications } from './src/core/notifications/legacyCleanup';
 import { startMusicNotice } from './src/core/music/musicNoticeBridge';
 import { startTimerTicker } from './src/core/notifications/timerTicker';
 import { ensureLiveTimer } from './src/core/notifications/liveTimerNotice';
@@ -71,10 +74,22 @@ function AppShell() {
     (async () => {
       try {
         await migrate();
+        /*
+         * Kaldırılan modüllerin (1.0.1) bekleyen bildirimleri ve Android
+         * kanalları silinir. `await` edilmiyor ve hiç `throw` etmiyor:
+         * temizlik açılışı geciktirmemeli (legacyCleanup.ts).
+         */
+        void purgeLegacyNotifications();
         await useBrandingStore.getState().hydrate();
         // Reklam ayarı da önbellekten okunur: ağ gelmeden önce "reklam var mı"
         // sorusunun cevabı, son bilinen panel ayarı olsun.
         await useAdSettingsStore.getState().hydrate();
+        /*
+         * Reklamsızlık hakkı da önbellekten okunur ve reklam SDK'sı
+         * başlatılmadan ÖNCE: sıra ters olsaydı abonesi olan kullanıcıda SDK
+         * bir an başlatılır, UMP izin ekranı açılabilirdi (§4.2).
+         */
+        await useEntitlementStore.getState().hydrate();
         /*
          * Reklam SDK'sı önbellekten okunan ayarla başlatılır (Reklam.md §2
          * Adım 2). `await` EDİLMİYOR: AdMob başlatması ağa çıkıyor ve açılışı
@@ -105,6 +120,15 @@ function AppShell() {
    */
   useEffect(() => watchAdSettings(), []);
 
+  /*
+   * Reklamsızlık hakkının değişimini izle (reklam-kaldirma.md §4.2).
+   *
+   * Asıl işi TERS yön: abonelik bittiğinde reklamların geri gelmesi için
+   * SDK'nın başlatılması gerekiyor — hak varken `initAds()` bilerek hiçbir
+   * şey yapmıyor ve kendiliğinden yeniden denemiyor.
+   */
+  useEffect(() => watchEntitlement(), []);
+
   // Oturum açıkken: önce yerel aynadan çiz, sonra sunucudan tazele.
   useEffect(() => {
     if (status !== 'signedIn' || userId === null) return;
@@ -129,6 +153,14 @@ function AppShell() {
         await Promise.all([
           useBabyStore.getState().hydrate(),
           useModuleStore.getState().hydrate(),
+          /*
+           * Reklamsızlık hakkı: önbellek anahtarı kullanıcıya bağlı olduğu
+           * için hesap değişiminde yeniden okunuyor. Boşaltmak gerekmiyor —
+           * `adsRemoved()` hakkın HANGİ hesap için okunduğuna bakıyor ve
+           * eşleşmezse hak vermiyor; yani bu çağrı yetişmese bile
+           * başkasının hakkı kullanılmıyor.
+           */
+          useEntitlementStore.getState().hydrate(),
         ]);
       } catch (e) {
         if (!cancelled) setBootError(e instanceof Error ? e.message : String(e));
@@ -195,7 +227,7 @@ function SignedInShell() {
   const adConfig = useAdSettingsStore((st) => st.config);
   const adFailed = useBannerStore((st) => st.failed);
   const adHeight = useBannerStore((st) => st.height);
-  const adVisible = bannerAllowed(adConfig) && !adFailed;
+  const adVisible = useBannerVisible(adConfig) && !adFailed;
   const adSpace = adVisible ? adHeight : 0;
   const [accountOpen, setAccountOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);

@@ -2,7 +2,7 @@
  * Canlı sayaç modeli — **saf** işlevler.
  *
  * React, React Native ve expo içe aktarılmaz; dosya düz Node ile test
- * edilebilir (`quietHours.ts` ve `vaccineFormat.ts` ile aynı gerekçe:
+ * edilebilir (`quietHours.ts` ile aynı gerekçe:
  * mobil projede test koşucusu yok, bkz. NOTLAR-ve-EKSIKLER.md §4).
  *
  * Sayaç **zaman damgasından** hesaplanır, hiçbir yerde artırılmaz: uygulama

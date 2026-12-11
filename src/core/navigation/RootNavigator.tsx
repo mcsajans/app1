@@ -2,13 +2,15 @@ import React, { useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { colors } from '../theme';
-import { MODULE_BY_KEY, topLevelModules } from '../modules/catalog';
+import { MODULE_BY_KEY, isModuleActive, topLevelModules } from '../modules/catalog';
 import { useModuleStore } from '../modules/useModuleStore';
 import { MODULE_SCREENS } from './moduleScreens';
 import type { RootStackParamList } from './navigationRef';
 import HomeScreen from '../../screens/HomeScreen';
 import SettingsScreen from '../../screens/SettingsScreen';
 import ProfileScreen from '../../screens/ProfileScreen';
+import RemoveAdsScreen from '../../screens/RemoveAdsScreen';
+import TrackerDetailScreen from '../../modules/trackers/TrackerDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -50,6 +52,31 @@ export function RootNavigator() {
       <Stack.Screen name="home" component={HomeScreen} />
       <Stack.Screen name="profile" component={ProfileScreen} options={detailOptions('Profilim')} />
       <Stack.Screen name="settings" component={SettingsScreen} options={detailOptions('Ayarlar')} />
+      {/*
+        * Reklamsızlık sayfası modül listesinden BAĞIMSIZ kaydediliyor: modül
+        * aktifliği panelden sistem geneli açılıp kapanan bebek takip
+        * özellikleri için, bu ise bir hesap ekranı. Sayfanın görünürlüğü
+        * `subscription_settings.page_enabled` ile hesap panelinde
+        * yönetiliyor — rotanın kayıtlı olması zararsız, satır gizliyken
+        * oraya giden bir yol yok.
+        */}
+      <Stack.Screen
+        name="removeAds"
+        component={RemoveAdsScreen}
+        options={detailOptions('Reklamları Kaldır')}
+      />
+      {/*
+        * Takip sistemi detayı: modül kapalıysa rota da kaydedilmez — ana
+        * ekrandaki bölüm zaten gizli, eski bir bağlantı boş ekrana düşmesin.
+        * Başlık ekranın kendisinde takip sisteminin adıyla değiştiriliyor.
+        */}
+      {isModuleActive('trackers', states) ? (
+        <Stack.Screen
+          name="trackerDetail"
+          component={TrackerDetailScreen}
+          options={detailOptions('Takip Sistemi')}
+        />
+      ) : null}
       {pushable.map((m) => (
         <Stack.Screen
           key={m.key}

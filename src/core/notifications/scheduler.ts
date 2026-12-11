@@ -7,14 +7,10 @@ import {
 } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import type { QuietHour, Reminder, Task, Vaccine } from '../api/modules';
-/*
- * `vaccineInstant` modül klasöründe duruyor ama React'siz ve bağımlılıksız
- * bir saf işlev; düz Node ile test edilebilmesi için orada kaldı
- * (`scratchpad/vaccine_format_test.mjs`). Buraya kopyalamak, "gün + saat →
- * alarm anı" kuralını iki yerde tutmak demekti.
- */
-import { vaccineInstant } from '../../modules/vaccines/vaccineFormat';
+import type { QuietHour, Reminder, Task, Tracker, UpcomingTrackerItem } from '../api/modules';
+import {
+  effectiveOffsets, itemNotifyInstant, notificationBody, repeatLabel, sanitizeRepeat,
+} from '../../modules/trackers/trackerFormat';
 import { alarmSlots, eventInstant, offsetLabel } from './alarmPlan';
 import { ALERTS } from './soundCatalog';
 import {
@@ -60,6 +56,10 @@ import {
  * Eski kanallara artık hiçbir bildirim gönderilmiyor, bu yüzden sessiz
  * kalıyorlar.
  *
+ * Tek istisna **kaldırılan modüllerin** kanalları: modül uygulamadan
+ * tamamen çıktığında kanalı ayarlarda bırakmak, artık var olmayan bir
+ * özelliği vaat etmek olurdu. Onları açılışta `legacyCleanup.ts` siliyor.
+ *
  * Bu kuralı ileride yine değiştirmek gerekirse **kimlik de artmalı** (`_v3`).
  */
 
@@ -93,16 +93,6 @@ export const TASK_CHANNEL_ID = 'tasks_v2';
 export const TASK_OVERDUE_CHANNEL_ID = 'tasks_overdue_v2';
 
 /**
- * Aşılar için ayrı kanal.
- *
- * Görev kanalıyla paylaşılsaydı "görevleri sustur ama aşıyı duy" ayarı
- * mümkün olmazdı — kanalın önemi oluşturulduktan sonra uygulama tarafından
- * değiştirilemiyor. Aşı uyarısı ayda bir çalıyor ve kaçırılması telafisi
- * zor; günlük görev uyarılarıyla aynı kefeye konmamalı.
- */
-export const VACCINE_CHANNEL_ID = 'vaccines_v2';
-
-/**
  * Etkinlik uyarıları için **yüksek sesli** kanal.
  *
  * Diğer kanallardan iki farkı var ve ikisi de kasıtlı:
@@ -124,32 +114,24 @@ export const VACCINE_CHANNEL_ID = 'vaccines_v2';
  */
 export const EVENT_CHANNEL_ID = 'events_v2';
 
+/**
+ * Takip Sistemi öğeleri için ayrı kanal — kullanıcı "takip hatırlatmalarını
+ * sustur ama görevleri duy" diyebilsin. Sesi hatırlatıcı sesi; ayrı bir ses
+ * şartnamede tanımlı değil.
+ */
+export const TRACKER_CHANNEL_ID = 'trackers_v2';
+
 /** Açık tarihli planlamada kaç gün ileri gidilir. */
 const HORIZON_DAYS = 7;
-
-/**
- * Aşı uyarıları için ufuk — **gün**.
- *
- * Aşı takvimi 13 yıla kadar uzanıyor ve her doz üç uyarı istiyor. Ufuksuz
- * planlamada tek bir bebek 60 bildirim kuruyordu (emülatörde ölçüldü: 39) ve
- * `MAX_SCHEDULED` bütçesinin neredeyse tamamını yiyip hatırlatıcılarla
- * görevleri dışarı itiyordu — oysa 2030'daki bir dozun uyarısını bugün
- * kurmanın hiçbir faydası yok.
- *
- * 120 gün, takvimdeki en seyrek aralığı (2–6 ay) rahatça kapsıyor: her zaman
- * en az bir sonraki doz plana giriyor. Uygulama her ön plana gelişte yeniden
- * eşitlendiği için daha uzaktakiler zamanı gelince ekleniyor.
- */
-const VACCINE_HORIZON_DAYS = 120;
 
 /**
  * Etkinlik uyarıları için ufuk — **gün**.
  *
  * Genel ufuk (`HORIZON_DAYS`, 7 gün) etkinliğe yetmiyor: "14 gün önce" uyarısı
  * ancak etkinlik 14 günden yakınsa plana girerdi ve kullanıcının seçtiği en
- * erken uyarı sessizce hiç kurulmazdı. Aşı takvimiyle aynı ufuk kullanılıyor;
- * daha uzağı bugünden planlamanın faydası yok, uygulama her ön plana gelişte
- * yeniden eşitleniyor.
+ * erken uyarı sessizce hiç kurulmazdı. 120 gün en uzak ön uyarıyı rahatça
+ * kapsıyor; daha uzağı bugünden planlamanın faydası yok, uygulama her ön plana
+ * gelişte yeniden eşitleniyor.
  */
 const EVENT_HORIZON_DAYS = 120;
 
@@ -175,15 +157,13 @@ export type SyncReport = {
   repeating: number;
   /** Görevler için planlanan bildirim sayısı (30/15/5/0 dk uyarıları). */
   taskAlarms: number;
-  /** Aşılar için planlanan bildirim sayısı (7/2/1 gün uyarıları). */
-  vaccineAlarms: number;
   /** En yakın alarm; hiç yoksa null. */
   nextAt: Date | null;
 };
 
 const EMPTY_REPORT: SyncReport = {
   scheduled: 0, skipped: 0, postponed: 0, silenced: 0,
-  trimmed: 0, repeating: 0, taskAlarms: 0, vaccineAlarms: 0, nextAt: null,
+  trimmed: 0, repeating: 0, taskAlarms: 0, nextAt: null,
 };
 
 /* ───────────────────────── izin ve kanal ───────────────────────── */
@@ -254,11 +234,11 @@ export async function ensureChannel(): Promise<void> {
     vibrationPattern: [0, 400, 200, 400],
     enableVibrate: true,
   });
-  await Notifications.setNotificationChannelAsync(VACCINE_CHANNEL_ID, {
-    name: 'Aşı takvimi',
-    description: 'Aşı günü yaklaştığında (7 gün, 2 gün ve 1 gün önce)',
+  await Notifications.setNotificationChannelAsync(TRACKER_CHANNEL_ID, {
+    name: 'Takip hatırlatmaları',
+    description: 'Takip sistemlerindeki öğelerin günü yaklaştığında ve tekrarlayan hatırlatmalarda',
     importance: AndroidImportance.HIGH,
-    sound: ALERTS.vaccine.file,
+    sound: ALERTS.tracker.file,
     vibrationPattern: [0, 250, 250, 250],
     enableVibrate: true,
   });
@@ -343,7 +323,7 @@ const CATEGORY_EMOJI: Record<string, string> = {
  * Hatırlatıcıda hangi ön uyarıların kurulacağı.
  *
  * Ofsetler **yalnızca `fixed_times` modunda** anlamlı: orada bir hedef an var
- * ("08:00'de D vitamini") ve ondan 15 dk önce uyarmak işe yarıyor. `interval`
+ * ("08:00'de mama") ve ondan 15 dk önce uyarmak işe yarıyor. `interval`
  * modunda hedef an yok — "3 saatte bir" tekrarının 30 dakika öncesi diye bir
  * şey tanımlanamaz, çünkü tekrar son kayda göre kayıyor. O modda yalnızca tam
  * zamanında (`0`) uyarı kurulur.
@@ -397,7 +377,7 @@ function contentOf(
  * (ör. müzik uyku zamanlayıcısı) ileride bildirim planlarsa onu da silerdi.
  * `data.kind` ile yalnızca kendi kayıtlarımız hedeflenir.
  */
-const OUR_KINDS = ['reminder', 'task', 'vaccine', 'medication'];
+const OUR_KINDS = ['reminder', 'task', 'tracker'];
 
 export async function cancelScheduled(kinds: string[] = OUR_KINDS): Promise<number> {
   const pending = await Notifications.getAllScheduledNotificationsAsync();
@@ -422,60 +402,10 @@ export async function cancelTaskAlarms(taskId: number): Promise<number> {
   return mine.length;
 }
 
-/**
- * Tek bir aşının bekleyen bildirimlerini iptal eder.
- *
- * `cancelTaskAlarms`'ın aşı karşılığı; aynı gerekçeyle tek kayıt hedeflenir.
- */
-export async function cancelVaccineAlarms(vaccineId: number): Promise<number> {
-  const pending = await Notifications.getAllScheduledNotificationsAsync();
-  const mine = pending.filter(
-    (p) => p.content.data?.kind === 'vaccine' && p.content.data?.vaccineId === vaccineId,
-  );
-  await Promise.all(mine.map((p) => Notifications.cancelScheduledNotificationAsync(p.identifier)));
-  return mine.length;
-}
-
-/**
- * İlaç uyarıları (Modül 16).
- *
- * Tek kayıt değil, **hepsi** hedeflenir: sıradaki doz son doza bağlı olarak
- * kayıyor, yani bir doz yazıldığında yalnızca o ilacın değil, aynı ekrandaki
- * tüm kürlerin planı yeniden hesaplanıyor (`syncMedicationAlarms`).
- */
-export async function cancelMedicationAlarms(): Promise<number> {
-  const pending = await Notifications.getAllScheduledNotificationsAsync();
-  const mine = pending.filter((p) => p.content.data?.kind === 'medication');
-  await Promise.all(mine.map((p) => Notifications.cancelScheduledNotificationAsync(p.identifier)));
-  return mine.length;
-}
-
 const TASK_EMOJI: Record<string, string> = {
-  formula_prep: '🥣', breast_milk_feed: '🥛', medicine: '💊',
-  care: '🧴', vaccine: '💉', custom: '📋',
+  formula_prep: '🥣', breast_milk_feed: '🥛',
+  care: '🧴', custom: '📋',
 };
-
-/**
- * Aşı bildiriminin içeriği.
- *
- * Başlıkta aşı adı ve doz, gövdede kalan süre ve **yer** var: ebeveynin
- * bildirime bakıp vereceği karar "nereye gideceğim" sorusuna bağlı. Yer
- * girilmemişse satır hiç yazılmaz, "yer: —" demek bir şey öğretmiyor.
- */
-function vaccineContent(
-  vaccine: Vaccine,
-  offsetMin: number,
-): Notifications.NotificationContentInput {
-  const dose = vaccine.dose_number ? ` (${vaccine.dose_number}. doz)` : '';
-  const where = vaccine.location ? ` · ${vaccine.location}` : '';
-  return {
-    title: `💉 ${vaccine.name}${dose}`,
-    body: `${offsetLabel(offsetMin)}${where}`,
-    data: { kind: 'vaccine', vaccineId: vaccine.id, offsetMin },
-    sound: ALERTS.vaccine.file,
-    ...(Platform.OS === 'android' ? { vibrate: [0, 250, 250, 250] } : {}),
-  };
-}
 
 /**
  * Görev bildiriminin içeriği.
@@ -493,6 +423,54 @@ function taskContent(task: Task, offsetMin: number): Notifications.NotificationC
     sound: ALERTS.taskDue.file,
     ...(Platform.OS === 'android' ? { vibrate: [0, 250, 250, 250] } : {}),
   };
+}
+
+/**
+ * Takip öğesi bildirimi: başlıkta takip sisteminin adı ve öğe, gövdede
+ * **mutlak** tarih/saat (göreli "yarın" planlama anına göre yanlış olurdu).
+ * Emoji yok — başlığı kullanıcının kendi yazdığı metin oluşturuyor.
+ */
+function trackerContent(item: UpcomingTrackerItem, offsetMin: number): Notifications.NotificationContentInput {
+  const when = notificationBody(item);
+  return {
+    title: `${item.tracker_name} · ${item.title}`,
+    body: offsetMin > 0 ? `${when} (${offsetLabel(offsetMin)})` : when,
+    data: { kind: 'tracker', trackerId: item.tracker_id, itemId: item.id, offsetMin },
+    sound: ALERTS.tracker.file,
+    ...(Platform.OS === 'android' ? { vibrate: [0, 250, 250, 250] } : {}),
+  };
+}
+
+/**
+ * Takip sisteminin tekrarlayan hatırlatması — öğeye değil sisteme bağlı,
+ * gövdede kuralın kendisi ("Her hafta Pazartesi 09:00"). Nötr metin; başlık
+ * kullanıcının verdiği ad.
+ */
+function trackerRepeatContent(tracker: Tracker, label: string): Notifications.NotificationContentInput {
+  return {
+    title: tracker.name,
+    body: `Takip sistemine göz atma zamanı · ${label}`,
+    data: { kind: 'tracker', trackerId: tracker.id, repeat: true },
+    sound: ALERTS.tracker.file,
+    ...(Platform.OS === 'android' ? { vibrate: [0, 250, 250, 250] } : {}),
+  };
+}
+
+/**
+ * Tekrarlayan kural → işletim sisteminin tekrar eden tetikleyicisi. Expo'da
+ * haftanın günü 1 = Pazar (bizde 0 = Pazar); ayın günü 1–28 olduğu için her
+ * ay çalar.
+ */
+function trackerRepeatTrigger(tracker: Tracker): Notifications.NotificationTriggerInput | null {
+  const r = sanitizeRepeat(tracker.repeat_reminder);
+  if (!r) return null;
+  const [hour, minute] = r.time.split(':').map(Number);
+  const base = { hour, minute, channelId: TRACKER_CHANNEL_ID };
+  if (r.freq === 'daily') return { type: Notifications.SchedulableTriggerInputTypes.DAILY, ...base };
+  if (r.freq === 'weekly') {
+    return { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: r.weekday + 1, ...base };
+  }
+  return { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day: r.day, ...base };
 }
 
 /**
@@ -603,7 +581,7 @@ export async function scheduleOverdueRepeat(task: Task): Promise<boolean> {
  * Bu hatırlatıcı bir **etkinlik** mi?
  *
  * Etkinlik, takvimdeki tek bir ana bağlı: tekrar etmez, bir tarihi ve bir
- * saati vardır. Böyle olanlar aşı/görev gibi "hedef an + ön uyarılar"
+ * saati vardır. Böyle olanlar görev gibi "hedef an + ön uyarılar"
  * biçiminde planlanır; periyodik hatırlatıcıların DAILY tetikleyici yolundan
  * geçmezler, çünkü orada 14 gün öncesi diye bir kavram yok.
  *
@@ -670,7 +648,8 @@ export async function syncReminders(
   reminders: Reminder[],
   quietHours: QuietHour[],
   tasks: Task[] = [],
-  vaccines: Vaccine[] = [],
+  trackerItems: UpcomingTrackerItem[] = [],
+  trackers: Tracker[] = [],
   now: Date = new Date(),
 ): Promise<SyncReport> {
   if ((await getPermission()) !== 'granted') return { ...EMPTY_REPORT };
@@ -694,13 +673,29 @@ export async function syncReminders(
     silent: boolean;
     reminder?: Reminder;
     task?: Task;
-    vaccine?: Vaccine;
     offsetMin?: number;
     /** Gecikme merdiveninin basamağı — doluysa uyarı gecikme kanalından gider. */
     overdueMin?: number;
     /** Etkinlik ön uyarısı: yüksek sesli kanaldan ve kalan süre gövdesiyle. */
     event?: boolean;
+    /** Takip Sistemi öğesi. */
+    trackerItem?: UpcomingTrackerItem;
   }[] = [];
+
+  /*
+   * Takip öğeleri: tarihli genel yol (görevlerle aynı `alarmSlots`). Saati
+   * girilmemiş öğe 09:00'da uyarır. Sessiz saat uygulanmaz — tarihi
+   * kullanıcı seçti ve öğe günlük değil, tek seferlik. Bütçe ortak havuzdan.
+   */
+  for (const item of trackerItems) {
+    if (item.status !== 'pending') continue;
+    const at = itemNotifyInstant(item);
+    if (!at) continue;
+    const offsets = effectiveOffsets(item.notification_offsets, item.tracker_default_offsets);
+    for (const slot of alarmSlots(at, offsets, now)) {
+      dated.push({ at: slot.at, silent: false, trackerItem: item, offsetMin: slot.offsetMin });
+    }
+  }
 
   /*
    * Görev uyarılarına sessiz saat **uygulanmaz**. Hatırlatıcı periyodik ve
@@ -734,28 +729,9 @@ export async function syncReminders(
   }
 
   /*
-   * Aşı uyarılarına da sessiz saat uygulanmaz: uyarı randevudan günler önce
-   * çalıyor, yani gecenin bir yarısına denk gelmesi için kullanıcının randevuyu
-   * oraya koyması gerekir. Kapanmış (yapılmış / atlanmış) aşının alarmı hiç
-   * kurulmaz — "Otomatik Alarm Kapatma" kuralı.
-   */
-  const vaccineHorizon = now.getTime() + VACCINE_HORIZON_DAYS * 86_400_000;
-  for (const vaccine of vaccines) {
-    if (vaccine.status !== 'pending') continue;
-    const at = vaccineInstant(vaccine);
-    if (!at) continue;
-    for (const slot of alarmSlots(at, vaccine.notification_offsets, now)) {
-      // Ufku aşan uyarılar atlanır; `trimmed` sayılmazlar çünkü kırpılmış
-      // değil, henüz sırası gelmemiş alarmlardır.
-      if (slot.at.getTime() > vaccineHorizon) continue;
-      dated.push({ at: slot.at, silent: false, vaccine, offsetMin: slot.offsetMin });
-    }
-  }
-
-  /*
    * Etkinlikler: hedef an + ön uyarılar (14/7/2/1 gün önce, aynı gün).
    *
-   * Sessiz saat **uygulanmaz** — görev ve aşı uyarılarıyla aynı gerekçe:
+   * Sessiz saat **uygulanmaz** — görev uyarılarıyla aynı gerekçe:
    * kullanıcı etkinliğin saatini kendi seçti, gece yarısına koyduysa bilerek
    * koydu. Üstelik bu uyarıların amacı kaçırılmamak; sessize almak isteğin
    * tersi olurdu. Form da bu yüzden etkinlikte sessiz saat anahtarını
@@ -770,6 +746,23 @@ export async function syncReminders(
       if (slot.at.getTime() > eventHorizon) continue;
       dated.push({ at: slot.at, silent: false, reminder, offsetMin: slot.offsetMin, event: true });
     }
+  }
+
+  /*
+   * Takip sistemlerinin tekrarlayan hatırlatması: DAILY/WEEKLY/MONTHLY
+   * tetikleyici, ufuktan ve tarihli bütçeden muaf (yukarıdaki not). Sessiz
+   * saat uygulanmaz — saati kullanıcı seçti (öğe uyarılarıyla aynı gerekçe).
+   */
+  for (const tracker of trackers) {
+    const trigger = trackerRepeatTrigger(tracker);
+    const label = repeatLabel(sanitizeRepeat(tracker.repeat_reminder));
+    if (!trigger || !label) continue;
+    await Notifications.scheduleNotificationAsync({
+      content: trackerRepeatContent(tracker, label),
+      trigger,
+    });
+    report.scheduled += 1;
+    report.repeating += 1;
   }
 
   for (const reminder of active) {
@@ -830,30 +823,29 @@ export async function syncReminders(
 
   for (const item of dated.slice(0, room)) {
     await Notifications.scheduleNotificationAsync({
-      content: item.task
+      content: item.trackerItem
+        ? trackerContent(item.trackerItem, item.offsetMin ?? 0)
+        : item.task
         ? item.overdueMin === undefined
           ? taskContent(item.task, item.offsetMin ?? 0)
           : taskOverdueContent(item.task, item.overdueMin)
-        : item.vaccine
-          ? vaccineContent(item.vaccine, item.offsetMin ?? 0)
-          : item.event
-            ? eventContent(item.reminder!, item.offsetMin ?? 0)
-            : contentOf(item.reminder!, item.silent),
+        : item.event
+          ? eventContent(item.reminder!, item.offsetMin ?? 0)
+          : contentOf(item.reminder!, item.silent),
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: item.at,
-        channelId: item.task
+        channelId: item.trackerItem
+          ? TRACKER_CHANNEL_ID
+          : item.task
           ? (item.overdueMin === undefined ? TASK_CHANNEL_ID : TASK_OVERDUE_CHANNEL_ID)
-          : item.vaccine
-            ? VACCINE_CHANNEL_ID
-            : item.event
-              ? EVENT_CHANNEL_ID
-              : CHANNEL_ID,
+          : item.event
+            ? EVENT_CHANNEL_ID
+            : CHANNEL_ID,
       },
     });
     report.scheduled += 1;
     if (item.task) report.taskAlarms += 1;
-    if (item.vaccine) report.vaccineAlarms += 1;
   }
 
   report.nextAt = dated[0]?.at ?? null;

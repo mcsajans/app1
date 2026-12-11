@@ -51,8 +51,8 @@ const PREFIX = 'task-live-';
 const noticeId = (taskId: number) => `${PREFIX}${taskId}`;
 
 const TASK_EMOJI: Record<string, string> = {
-  formula_prep: '🥣', breast_milk_feed: '🥛', medicine: '💊',
-  care: '🧴', vaccine: '💉', custom: '📋',
+  formula_prep: '🥣', breast_milk_feed: '🥛',
+  care: '🧴', custom: '📋',
 };
 
 /** Yerel saat `SS:DD`. */

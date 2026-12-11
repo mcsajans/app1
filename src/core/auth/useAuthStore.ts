@@ -36,12 +36,19 @@ type AuthPayload = TokenPair & { user: AuthUser };
 
 export type AuthStatus = 'checking' | 'signedOut' | 'signedIn';
 
+export type AuthNotice = { text: string; tone: 'error' | 'info' };
+
 type AuthStore = {
   status: AuthStatus;
   user: AuthUser | null;
   accessToken: string | null;
   /** Oturum süresi dolduğunda giriş ekranında gösterilecek bilgi. */
   notice: string | null;
+  /**
+   * Bildirimin tonu: `error` (oturum düştü, kırmızı) ya da `info` (ör.
+   * "Hesabın silindi." — bir hata değil, istenen sonuç).
+   */
+  noticeTone: 'error' | 'info';
 
   restore: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
@@ -54,6 +61,12 @@ type AuthStore = {
     consents: string[],
   ) => Promise<void>;
   logout: () => Promise<void>;
+  /**
+   * Sunucuya gitmeden yerel çıkış: token, yerel ayna, sayaç/ses/görev
+   * bildirimleri, müzik. `logout` sunucu çağrısından sonra bunu kullanır;
+   * hesap silme de (sunucu oturumları zaten sildiği için) doğrudan bunu.
+   */
+  signOutLocally: (notice?: AuthNotice | null) => Promise<void>;
   clearNotice: () => void;
 };
 
@@ -107,6 +120,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   accessToken: null,
   notice: null,
+  noticeTone: 'error',
 
   restore: async () => {
     try {
@@ -130,6 +144,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           user: null,
           accessToken: null,
           notice: err instanceof ApiError ? err.message : null,
+          noticeTone: 'error',
         });
       } else {
         set({ status: 'signedOut', user: null, accessToken: null });
@@ -182,6 +197,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     } catch {
       // Sunucuya ulaşılamasa da yerelde çıkış yapılır.
     }
+    await get().signOutLocally();
+  },
+
+  signOutLocally: async (notice = null) => {
     await clearRefreshToken();
     /*
      * Çalışan sayaçların bildirimi önce kaldırılır: bunlar işletim sistemi
@@ -211,10 +230,16 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     stopMusic();
     await clearLocalMirror();
     refreshInFlight = null;
-    set({ status: 'signedOut', user: null, accessToken: null, notice: null });
+    set({
+      status: 'signedOut',
+      user: null,
+      accessToken: null,
+      notice: notice?.text ?? null,
+      noticeTone: notice?.tone ?? 'error',
+    });
   },
 
-  clearNotice: () => set({ notice: null }),
+  clearNotice: () => set({ notice: null, noticeTone: 'error' }),
 }));
 
 /**
@@ -244,6 +269,7 @@ setSessionHooks({
         user: null,
         accessToken: null,
         notice: 'Oturumun sona erdi, tekrar giriş yap.',
+        noticeTone: 'error',
       });
     })();
   },

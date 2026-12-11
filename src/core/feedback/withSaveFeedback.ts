@@ -36,7 +36,7 @@ import { useSaveFeedbackStore } from './useSaveFeedbackStore';
  * okumadan ekrandan atmak olurdu.
  *
  * `adTrigger` panelde ayrı ayrı açılıp kapatılabilen tetikleyiciyi seçer
- * (TEKNIK_DOKUMAN.md §7.6). Varsayılan `'save'`; aşı "yapıldı" akışı
+ * (TEKNIK_DOKUMAN.md §7.6). Varsayılan `'save'`; "yapıldı" akışları
  * `'complete'`, davet oluşturma `'invite'` geçiyor — yoksa panelin o iki
  * anahtarı hiçbir zaman işe yaramazdı.
  *
@@ -44,11 +44,9 @@ import { useSaveFeedbackStore } from './useSaveFeedbackStore';
  * modülü 3 saniye ve **sesi kapalı** reklam istiyor, geri kalan her ekran
  * panelin değerleriyle çalışıyor.
  *
- * **`null` geçilirse hiç reklam gösterilmez.** İlaç modülü (Modül 16) böyle
- * kullanıyor: doz kaydının ardından ekranı kaplayan bir reklam, ilacı
- * verirken telefona bakan ebeveyni en kötü anda dışarı atar ve sağlık
- * bağlamında reklam göstermek mağaza politikası açısından da tartışmalı.
- * Kaydetme onay penceresi yine çalışır; yalnızca tetik atlanır.
+ * **`null` geçilirse hiç reklam gösterilmez.** Ebeveynin o an elinin dolu
+ * olduğu, ekranı kaplayan bir reklamın onu en kötü anda dışarı atacağı
+ * kayıtlar için. Kaydetme onay penceresi yine çalışır; yalnızca tetik atlanır.
  */
 export async function withSaveFeedback<T>(
   fn: () => Promise<T>,

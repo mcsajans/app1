@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } fro
 
 import { ApiError, errorText } from '../core/api/client';
 import { useAuthStore } from '../core/auth/useAuthStore';
-import { colors, spacing, typography } from '../core/theme';
+import { colors, radius, spacing, typography } from '../core/theme';
 import { Button, Card, Field, FormError, Screen } from '../components/ui';
 import { BrandLogo } from '../components/Brand';
 import { ForgotPasswordSheet } from '../components/ForgotPasswordSheet';
@@ -11,6 +11,7 @@ import { ForgotPasswordSheet } from '../components/ForgotPasswordSheet';
 export default function LoginScreen({ onGoRegister }: { onGoRegister: () => void }) {
   const login = useAuthStore((s) => s.login);
   const notice = useAuthStore((s) => s.notice);
+  const noticeTone = useAuthStore((s) => s.noticeTone);
   const clearNotice = useAuthStore((s) => s.clearNotice);
 
   const [email, setEmail] = useState('');
@@ -48,7 +49,12 @@ export default function LoginScreen({ onGoRegister }: { onGoRegister: () => void
         </View>
 
         <Card>
-          {notice ? <FormError message={notice} /> : null}
+          {notice && noticeTone === 'info' ? (
+            // Hata değil, istenen sonuç (ör. "Hesabın silindi."): kırmızı kutu yanlış sinyal olurdu.
+            <View style={s.info} accessibilityRole="alert">
+              <Text style={s.infoText}>{notice}</Text>
+            </View>
+          ) : notice ? <FormError message={notice} /> : null}
           {error ? <FormError message={error} /> : null}
 
           <Field
@@ -119,4 +125,6 @@ const s = StyleSheet.create({
   linkMuted: { ...typography.small, color: colors.textSoft },
   link: { ...typography.small, color: colors.primary, fontWeight: '700' },
   hint: { ...typography.tiny, color: colors.textFaint, textAlign: 'center', paddingHorizontal: spacing.md },
+  info: { backgroundColor: colors.primarySoft, borderRadius: radius.lg, padding: spacing.md },
+  infoText: { ...typography.small, color: colors.text },
 });

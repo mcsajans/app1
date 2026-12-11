@@ -4,8 +4,11 @@ import { create } from 'zustand';
 import { errorText } from '../api/client';
 import type { Id } from '../api/endpoints';
 import {
-  quietHourService, reminderService, taskService, vaccineService, type QuietHour,
+  quietHourService, reminderService, taskService, trackerService,
+  type QuietHour, type Tracker, type UpcomingTrackerItem,
 } from '../api/modules';
+import { isModuleActive } from '../modules/catalog';
+import { useModuleStore } from '../modules/useModuleStore';
 import { LIVE_TIMER_KIND } from '../timers/liveTimer';
 import { alertKindOf } from './foregroundAlerts';
 import { hideAllTaskNotices, syncTaskNotices } from './taskNotice';
@@ -124,15 +127,26 @@ export const useNotificationStore = create<State>((set, get) => ({
 
     set({ syncing: true, error: null });
     try {
-      // Dört uç birbirinden bağımsız; sıralı beklemek gereksiz gecikme olurdu.
-      const [reminders, quiet, tasks, vaccines] = await Promise.all([
+      // Üç uç birbirinden bağımsız; sıralı beklemek gereksiz gecikme olurdu.
+      const trackersOn = isModuleActive('trackers', useModuleStore.getState().states);
+      const [reminders, quiet, tasks, trackerItems, trackerList] = await Promise.all([
         reminderService.list(babyId),
         quietHourService.list(babyId),
         // Yalnızca açık görevler: tamamlanan ya da iptal edilenin alarmı
         // zaten kurulmamalı (şartname, Otomatik Alarm Kapatma).
         taskService.list(babyId, { status: ['pending', 'in_progress'] }),
-        // Aynı gerekçe: yapılmış ya da atlanmış aşının alarmı kurulmaz.
-        vaccineService.list(babyId, { status: ['pending'] }),
+        /*
+         * Takip öğeleri **isteğe bağlı**: modül panelden kapatılmışsa hiç
+         * sorulmaz, uç hata verirse (eski sunucu, ağ) boş liste sayılır —
+         * hatırlatıcı ve görev alarmları bu yüzden düşmemeli.
+         */
+        trackersOn
+          ? trackerService.upcoming(babyId, 60).catch(() => ({ items: [] as UpcomingTrackerItem[] }))
+          : Promise.resolve({ items: [] as UpcomingTrackerItem[] }),
+        // Tekrarlayan hatırlatmalar sistem listesinde; aynı isteğe bağlılık kuralı.
+        trackersOn
+          ? trackerService.list(babyId).catch(() => ({ trackers: [] as Tracker[] }))
+          : Promise.resolve({ trackers: [] as Tracker[] }),
       ]);
       // Pencereler planlamadan ÖNCE saklanır: planlama uzun sürebiliyor ve
       // bu arada bir kayıt düşerse reklam servisi güncel pencereyi görsün.
@@ -142,7 +156,8 @@ export const useNotificationStore = create<State>((set, get) => ({
         reminders.reminders,
         quiet.quiet_hours,
         tasks.tasks,
-        vaccines.vaccines,
+        trackerItems.items,
+        trackerList.trackers,
       );
 
       /*

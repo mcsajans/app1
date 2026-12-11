@@ -3,14 +3,13 @@ import type { NotificationType } from '../api/modules';
 /**
  * Bildirim kutusunun saf sunum mantığı — React'e bağımlı değil.
  *
- * `taskFormat.ts` ve `vaccineFormat.ts` ile aynı gerekçe: göreli zaman
+ * `taskFormat.ts` ile aynı gerekçe: göreli zaman
  * hesabının sınırları (59 dk / 60 dk, 23 saat / dün) kolay yanlış yapılan
  * kısım ve düz Node altında doğrulanabilir olması işe yarıyor
  * (`scratchpad/inbox_format_test.mjs`).
  */
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
-  vaccine: 'Aşı',
   task: 'Görev',
   reminder: 'Hatırlatıcı',
   routine: 'Kayıt',
@@ -20,7 +19,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
 /**
  * Türün ikonu — `components/Icon.tsx` sözlüğündeki semantik ad.
  *
- * Şartname emoji öneriyor (💉 📋 ⏰ 👥) ama uygulamanın geri kalanı vektör
+ * Şartname emoji öneriyor (📋 ⏰ 👥) ama uygulamanın geri kalanı vektör
  * ikon setine geçti: emoji her platformda farklı çiziliyor, boyutu yazı
  * tipine bağlı ve rengi temayla uyuşmuyor (components/Icon.tsx). Emoji
  * yalnızca işletim sistemine düz metin giden bildirim **başlıklarında**
@@ -29,7 +28,6 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
  * Bu dosya React'siz kalmalı, o yüzden burada yalnızca **ad** durur.
  */
 export const NOTIFICATION_TYPE_ICONS = {
-  vaccine: 'vaccines',
   task: 'tasks',
   reminder: 'bell',
   routine: 'timeline',

@@ -10,13 +10,6 @@
 export const DEFAULT_OFFSETS = [30, 15, 5, 0];
 
 /**
- * Aşı takviminin varsayılanı: 7 gün, 2 gün ve 1 gün önce
- * (modules_doc/asilar.md). Randevu haftalar öncesinden planlandığı için
- * dakikalık pencerenin orada karşılığı yok.
- */
-export const VACCINE_OFFSETS = [10080, 2880, 1440];
-
-/**
  * Etkinlik hatırlatıcısının seçenekleri: 14 gün, 7 gün, 2 gün, 1 gün önce ve
  * aynı gün (tam saatinde).
  *
@@ -110,8 +103,8 @@ export function alarmSlots(
  * Saat yerine kalan süre yazılır — bildirim ekranında kullanıcı zaten saati
  * görüyor, işine yarayan bilgi ne kadar vakti olduğudur.
  *
- * Bir günden uzun ofsetler **güne** çevrilir. Aşı modülü 7 günlük (10080 dk)
- * uyarı kuruyor ve saat cinsinden yazıldığında bildirim "168 saat kaldı"
+ * Bir günden uzun ofsetler **güne** çevrilir. Etkinlik 7 günlük (10080 dk)
+ * uyarı kurabiliyor ve saat cinsinden yazıldığında bildirim "168 saat kaldı"
  * diyordu; kimse zamanı böyle okumuyor. 1440 da artık "1 gün kaldı" diyor,
  * "24 saat kaldı" değil.
  */
@@ -135,7 +128,7 @@ export function offsetLabel(offsetMin: number): string {
 /**
  * Ayar ekranında seçili ofsetleri tek satırda özetler.
  *
- * Birim ofsetin büyüklüğüne göre seçilir: aşıda "10080 dk önce" yazmak
+ * Birim ofsetin büyüklüğüne göre seçilir: etkinlikte "10080 dk önce" yazmak
  * okunabilir bir cümle değildi.
  */
 export function offsetsSummary(offsets: number[] | null | undefined): string {

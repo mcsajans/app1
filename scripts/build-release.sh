@@ -19,7 +19,7 @@
 set -euo pipefail
 
 # ── Uretim adresi — tek kaynak ────────────────────────────────────────────
-PROD_API_URL="${PROD_API_URL:-https://babylog.mcsajans.com}"
+PROD_API_URL="${PROD_API_URL:-https://www.bebiqa.app}"
 PROD_API_CANONICAL_URL="${PROD_API_CANONICAL_URL:-$PROD_API_URL}"
 
 # ── Arac yollari ──────────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ else
 fi
 
 # .env.local'den sizabilecek gelistirme adresleri.
-for bad in bebektakip.test localhost:4000; do
+for bad in bebiqa.test localhost:4000; do
   if grep -aqF "$bad" "$TMP_JS"; then
     echo "  HATA: pakette gelistirme adresi var: $bad" >&2; fail=1
   else

@@ -33,11 +33,7 @@ export type AuditFields = {
    * kılıyor (önceden `string` olduğu için elle daraltma gerekiyordu).
    */
   actor_relationship?: Relationship | null;
-  /**
-   * Kaydın nasıl girildiği. `notification` ve `task` yalnızca ilaç
-   * modülünde (Modül 16) kullanılıyor: doz bildirimdeki "Verildi"
-   * düğmesinden ya da tamamlanan bir görevden de yazılabiliyor.
-   */
+  /** Kaydın nasıl girildiği (sayaç ya da elle giriş). */
   entry_source?: 'timer' | 'manual' | 'notification' | 'task';
   created_at?: string;
   updated_at?: string;
@@ -140,7 +136,6 @@ export const sleepService = {
 export const DIAPER_TYPES = ['cis', 'kaka', 'karisik', 'kuru'] as const;
 export const POOP_COLORS = ['sari', 'yesil', 'kahverengi', 'siyah', 'kirmizi', 'diger'] as const;
 export const POOP_TEXTURES = ['normal', 'yumusak', 'sulu', 'sert'] as const;
-export const RASH_LEVELS = ['none', 'mild', 'severe'] as const;
 
 export type DiaperRecord = {
   id: number;
@@ -148,8 +143,6 @@ export type DiaperRecord = {
   diaper_type: (typeof DIAPER_TYPES)[number];
   color: (typeof POOP_COLORS)[number] | null;
   consistency: (typeof POOP_TEXTURES)[number] | null;
-  rash_status: (typeof RASH_LEVELS)[number];
-  cream_applied: number | boolean;
   note: string | null;
 } & AuditFields;
 
@@ -159,8 +152,6 @@ export type DiaperSummary = {
   wet_count: number;
   dirty_count: number;
   dry_count: number;
-  cream_applied_count: number;
-  worst_rash_status: (typeof RASH_LEVELS)[number];
 };
 
 export const diaperService = {
@@ -187,7 +178,7 @@ export const diaperService = {
 export const FOOD_CATEGORIES = [
   'vegetable', 'fruit', 'cereal', 'protein', 'dairy', 'snack', 'other',
 ] as const;
-export const REACTIONS = ['loved', 'neutral', 'disliked', 'allergic'] as const;
+export const REACTIONS = ['loved', 'neutral', 'disliked'] as const;
 /** Ek gıdada hacim birimi kullanılamaz; sunucu reddeder (§22.2). */
 export const PORTION_UNITS = ['spoon', 'gram', 'bowl', 'piece'] as const;
 
@@ -203,23 +194,11 @@ export type SolidRecord = {
   note: string | null;
 } & AuditFields;
 
-export type AllergyRow = {
-  food_name: string;
-  food_category: string | null;
-  reaction: string;
-  occurrence_count: number;
-  last_seen_at: string;
-  last_note: string | null;
-};
-
 export const solidService = {
   list: (babyId: Id, limit = 50) =>
     api.get<{ feedings: SolidRecord[] }>(babyPath(babyId, '/feedings'), {
       query: { type: 'solid', limit },
     }),
-
-  allergies: (babyId: Id, include: 'allergic' | 'disliked' = 'allergic') =>
-    api.get<{ foods: AllergyRow[] }>(babyPath(babyId, '/solid/allergies'), { query: { include } }),
 
   create: (babyId: Id, body: Record<string, unknown>) =>
     api.post<{ feeding: SolidRecord }>(babyPath(babyId, '/feedings'), {
@@ -510,7 +489,7 @@ export const pumpingService = {
  */
 export const REMINDER_CATEGORIES = [
   'feeding', 'breastfeeding', 'sleep', 'diaper', 'pumping',
-  'medicine', 'vaccine', 'doctor', 'event', 'custom',
+  'event', 'custom',
 ] as const;
 export type ReminderCategory = (typeof REMINDER_CATEGORIES)[number];
 
@@ -631,14 +610,8 @@ export const quietHourService = {
 
 /* ─────────────── Modül 13: Görevler ─────────────── */
 
-/**
- * `vaccine` Modül 14 ile eklendi: aşı randevusu aileden birine görev olarak
- * atanabiliyor. Bu türdeki görevler aşı ekranından üretilir — görev formunda da
- * seçilebilir, çünkü ebeveyn aşıya götürme işini aşı kaydı olmadan da atamak
- * isteyebilir.
- */
 export const TASK_TYPES = [
-  'formula_prep', 'breast_milk_feed', 'medicine', 'care', 'vaccine', 'custom',
+  'formula_prep', 'breast_milk_feed', 'care', 'custom',
 ] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
@@ -656,7 +629,6 @@ export type TaskDetails = {
   hot_water_ml?: number;
   cold_water_ml?: number;
   pumping_stash_id?: number;
-  dose?: string | null;
   special_notes?: string | null;
 };
 
@@ -736,205 +708,216 @@ export const taskService = {
   remove: (taskId: Id) => api.delete<{ deleted: boolean }>(`/tasks/${taskId}`),
 };
 
-/* ─────────────── Modül 14: Aşı Takibi ─────────────── */
-
-export const VACCINE_CATEGORIES = ['mandatory', 'optional', 'custom'] as const;
-export type VaccineCategory = (typeof VACCINE_CATEGORIES)[number];
+/* ─────────────── Takip Sistemi ─────────────── */
 
 /**
- * Sunucuda **saklanan** durumlar.
- *
- * `upcoming` ve `delayed` burada yok: onlar planlanan tarih ile cihazın bugünü
- * karşılaştırılarak ekranda türetilir (`vaccineFormat.ts`). Sunucuda
- * saklanmaları için her gece çalışan bir iş gerekirdi ve "bugün" cihazın saat
- * diliminde anlamlı, sunucunun UTC'sinde değil (TEKNIK_DOKUMAN.md §22.12).
+ * Kullanıcının kendi kurduğu takip sistemleri (modules_doc/yayinhatasi.md
+ * §6.5). Tamamen kullanıcı tanımlı: adı da öğelerin başlıkları da
+ * kullanıcıdan gelir; uygulama hazır şablon önermez.
  */
-export const VACCINE_STATUSES = ['pending', 'completed', 'skipped'] as const;
-export type VaccineStatus = (typeof VACCINE_STATUSES)[number];
 
-/** Şartnamedeki dört boolean + serbest not. */
-export type SideEffects = {
-  fever: boolean;
-  swelling: boolean;
-  redness: boolean;
-  irritability: boolean;
+/** Renk paleti anahtarları — sunucu yalnızca bunları kabul eder. */
+export const TRACKER_COLORS = [
+  'blue', 'yellow', 'lavender', 'mint', 'pink', 'peach', 'sage', 'lilac',
+] as const;
+export type TrackerColor = (typeof TRACKER_COLORS)[number];
+
+/**
+ * İkon: Material Design Icons kütüphanesindeki ikonun adı (`teddy-bear`…).
+ * İlk sürümün sekiz kısa anahtarı (`star`, `flag`…) da geçerli kalır.
+ * Kurallar ve sağlık ikonu süzgeci: `modules/trackers/iconCatalog.ts`.
+ */
+export type TrackerIcon = string;
+
+export type TrackerItemStatus = 'pending' | 'done' | 'skipped';
+
+/**
+ * Takip sisteminin tekrarlayan hatırlatması (sunucu `repeatReminderSchema`).
+ * `weekday`: 0 = Pazar … 6 = Cumartesi; `day`: ayın 1–28'i.
+ */
+export type TrackerRepeat =
+  | { freq: 'daily'; time: string }
+  | { freq: 'weekly'; time: string; weekday: number }
+  | { freq: 'monthly'; time: string; day: number };
+
+/**
+ * Kullanıcı tanımlı veri alanı (sunucu `trackerFieldSchema`, göç 035).
+ * `datetime` tarih & saat, `single` çoktan seçmeli (tek), `multi` çoklu seçim.
+ */
+export type TrackerFieldType = 'datetime' | 'text' | 'single' | 'multi' | 'number';
+
+export type TrackerField = {
+  /** İstemcinin ürettiği kısa anahtar; kayıt değerleri bununla tutulur. */
+  key: string;
+  type: TrackerFieldType;
+  label: string;
+  /** Yalnızca `single` / `multi`. */
+  options?: string[];
+  /** Yalnızca `number`, isteğe bağlı. */
+  unit?: string;
+};
+
+/**
+ * Değer: metin → string, sayı → number, tarih & saat → 'YYYY-AA-GGTSS:DD'
+ * (yerel duvar saati), tek seçim → string, çoklu seçim → string[].
+ */
+export type TrackerEntryValue = string | number | string[];
+
+export type TrackerEntry = {
+  id: number;
+  sync_uuid: string;
+  tracker_id: number;
+  baby_id: number;
+  /** ISO 8601, UTC. */
+  recorded_at: string;
+  values: Record<string, TrackerEntryValue>;
+  note: string | null;
+  created_by: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TrackerEntryInput = {
+  sync_uuid?: string;
+  recorded_at?: string;
+  values: Record<string, TrackerEntryValue>;
   note?: string | null;
 };
 
-/** Aşıya bağlı "aşıya götür" görevinin özeti. */
-export type VaccineTask = {
-  id: number;
-  title: string | null;
-  status: TaskStatus | null;
-  due_time: string | null;
-  assignee: {
-    user_id: number;
-    name: string | null;
-    relationship: string | null;
-    label: string | null;
-    display: string | null;
-  } | null;
-};
-
-export type Vaccine = {
+export type Tracker = {
   id: number;
   sync_uuid: string;
   baby_id: number;
-  vaccine_definition_id: number | null;
-  /** Kütüphane kodu (`hepb_1`, `dabt_r`…); özel aşıda null. */
-  code: string | null;
-  /** Ad tek alanda birleşir: ekran "tanımlı mı özel mi" ayrımını yapmak zorunda kalmaz. */
   name: string;
-  category: VaccineCategory;
-  is_custom: boolean;
-  /** Doğumdan kaç ay sonra; özel aşıda null. */
-  target_month: number | null;
-  dose_number: number | null;
-  description: string | null;
-  status: VaccineStatus;
-  /** 'YYYY-AA-GG' */
-  planned_date: string;
-  /** 'SS:DD' — randevu saati girilmediyse null. */
-  planned_time: string | null;
-  location: string | null;
-  doctor_name: string | null;
-  completed_date: string | null;
-  side_effects: SideEffects | null;
+  color: string | null;
+  icon: string | null;
   note: string | null;
-  assigned_task: VaccineTask | null;
+  /** Olaydan kaç dakika önce uyarılacağı; null ise varsayılan uygulanır. */
+  default_offsets: number[] | null;
+  /** Öğelerden bağımsız düzenli hatırlatma; null = yok. Eski sunucu alanı göndermez. */
+  repeat_reminder?: TrackerRepeat | null;
+  /** Veri alanı tanımları; eski sunucu göndermez. */
+  fields?: TrackerField[];
+  sort_order: number;
+  total_count: number;
+  done_count: number;
+  overdue_count: number;
+  /** En erken bekleyen öğe. */
+  next_item: { id: number; title: string; planned_date: string; planned_time: string | null } | null;
   created_at: string;
   updated_at: string;
-} & AlarmFields;
-
-/** Sistem aşı kütüphanesi satırı — bebeğe bağlı değil. */
-export type VaccineDefinition = {
-  id: number;
-  code: string;
-  name: string;
-  category: VaccineCategory;
-  target_month: number;
-  dose_number: number;
-  description: string | null;
 };
 
-export const vaccineService = {
-  list: (
-    babyId: Id,
-    opts: { category?: VaccineCategory[]; status?: VaccineStatus[] } = {},
-  ) =>
-    api.get<{ vaccines: Vaccine[] }>(babyPath(babyId, '/vaccines'), {
-      query: {
-        ...(opts.category?.length ? { category: opts.category.join(',') } : {}),
-        ...(opts.status?.length ? { status: opts.status.join(',') } : {}),
-      },
+export type TrackerItem = {
+  id: number;
+  sync_uuid: string;
+  tracker_id: number;
+  baby_id: number;
+  title: string;
+  /** 'YYYY-AA-GG' */
+  planned_date: string;
+  /** 'SS:DD'; null ise yalnızca gün. */
+  planned_time: string | null;
+  status: TrackerItemStatus;
+  done_at: string | null;
+  done_by: number | null;
+  note: string | null;
+  /** null = takip sisteminin `default_offsets` değerini devral. */
+  notification_offsets: number[] | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Yaklaşan öğe — bildirim planlaması için takip sisteminin adını da taşır. */
+export type UpcomingTrackerItem = TrackerItem & {
+  tracker_name: string;
+  tracker_default_offsets: number[] | null;
+};
+
+export type TrackerItemInput = {
+  sync_uuid?: string;
+  title: string;
+  planned_date: string;
+  planned_time?: string | null;
+  note?: string | null;
+  notification_offsets?: number[] | null;
+};
+
+export type TrackerInput = {
+  sync_uuid?: string;
+  name: string;
+  color?: string | null;
+  icon?: string | null;
+  note?: string | null;
+  default_offsets?: number[] | null;
+  repeat_reminder?: TrackerRepeat | null;
+  fields?: TrackerField[] | null;
+};
+
+export const trackerService = {
+  list: (babyId: Id) => api.get<{ trackers: Tracker[] }>(babyPath(babyId, '/trackers')),
+
+  /** Tek işlemde takip sistemi + takvim öğeleri; `sync_uuid` ile idempotent. */
+  create: (babyId: Id, body: TrackerInput & { items?: TrackerItemInput[] }) =>
+    api.post<{ tracker: Tracker; items: TrackerItem[] }>(babyPath(babyId, '/trackers'), body),
+
+  update: (id: Id, body: Partial<TrackerInput> & { sort_order?: number }) =>
+    api.patch<{ tracker: Tracker }>(`/trackers/${id}`, body),
+
+  remove: (id: Id) => api.delete<{ deleted: boolean }>(`/trackers/${id}`),
+
+  items: (id: Id) =>
+    api.get<{ tracker: Tracker; items: TrackerItem[] }>(`/trackers/${id}/items`),
+
+  addItems: (id: Id, items: TrackerItemInput[]) =>
+    api.post<{ items: TrackerItem[] }>(`/trackers/${id}/items`, { items }),
+
+  updateItem: (itemId: Id, body: Partial<TrackerItemInput>) =>
+    api.patch<{ item: TrackerItem }>(`/tracker-items/${itemId}`, body),
+
+  removeItem: (itemId: Id) => api.delete<{ deleted: boolean }>(`/tracker-items/${itemId}`),
+
+  complete: (itemId: Id, doneAt?: string) =>
+    api.post<{ item: TrackerItem }>(`/tracker-items/${itemId}/complete`, doneAt ? { done_at: doneAt } : {}),
+
+  skip: (itemId: Id) => api.post<{ item: TrackerItem }>(`/tracker-items/${itemId}/skip`, {}),
+
+  reopen: (itemId: Id) => api.post<{ item: TrackerItem }>(`/tracker-items/${itemId}/reopen`, {}),
+
+  upcoming: (babyId: Id, days = 60) =>
+    api.get<{ items: UpcomingTrackerItem[] }>(babyPath(babyId, '/tracker-items/upcoming'), {
+      query: { days },
     }),
 
-  /**
-   * Planlanan tarihi geçtiği hâlde **girilmemiş** aşıları bildirim
-   * merkezine düşürür (ana sayfa açılışında çağrılır).
-   *
-   * Uç idempotent: aynı bebek için 24 saat içinde ikinci bir bildirim
-   * yazılmıyor. Yanıt `notified` ile bildirimin gerçekten yazılıp
-   * yazılmadığını söylüyor — ekran rozeti yalnızca yazıldıysa tazeliyor.
-   */
-  remindMissing: (babyId: Id) =>
-    api.post<{ notified: boolean; reason: string; missing: number }>(
-      babyPath(babyId, '/vaccines/remind-missing'),
-      { tz_offset_min: tzOffsetMin() },
-    ),
+  /** Veri kayıtları — en yeni üstte. */
+  entries: (id: Id, limit = 200) =>
+    api.get<{ entries: TrackerEntry[] }>(`/trackers/${id}/entries`, { query: { limit } }),
 
-  /** Kütüphane. Bebek bağlamı yok; `category` ile süzülebilir. */
-  library: (category?: VaccineCategory) =>
-    api.get<{ definitions: VaccineDefinition[] }>('/vaccines/library', {
-      query: category ? { category } : {},
-    }),
+  addEntry: (id: Id, body: TrackerEntryInput) =>
+    api.post<{ entry: TrackerEntry }>(`/trackers/${id}/entries`, body),
 
-  get: (id: Id) => api.get<{ vaccine: Vaccine }>(`/vaccines/${id}`),
+  updateEntry: (entryId: Id, body: Partial<TrackerEntryInput>) =>
+    api.patch<{ entry: TrackerEntry }>(`/tracker-entries/${entryId}`, body),
 
-  /**
-   * Takvime aşı ekler. İki kullanım tek uçta: kütüphaneden
-   * (`vaccine_definition_id`) ya da elle (`custom_vaccine_name`).
-   */
-  create: (
-    babyId: Id,
-    body: {
-      vaccine_definition_id?: number | null;
-      custom_vaccine_name?: string | null;
-      custom_dose_number?: number | null;
-      planned_date: string;
-      planned_time?: string | null;
-      location?: string | null;
-      note?: string | null;
-      notification_offsets?: number[] | null;
-      enable_device_alarm?: boolean;
-    },
-  ) => api.post<{ vaccine: Vaccine }>(babyPath(babyId, '/vaccines'), body),
-
-  /**
-   * Randevu: tarih, saat, yer — ve istenirse aile ferdine görev.
-   *
-   * `task_due_time` istemciden gider: `planned_date` + `planned_time` **yerel**
-   * bir gündür, sunucu onu kendi saat dilimine göre yorumlasaydı randevu saati
-   * üç saat kayardı.
-   */
-  schedule: (
-    id: Id,
-    body: {
-      planned_date?: string;
-      planned_time?: string | null;
-      location?: string | null;
-      note?: string | null;
-      assign_task?: boolean;
-      assigned_user_id?: number | null;
-      task_due_time?: string;
-      notification_offsets?: number[] | null;
-      enable_device_alarm?: boolean;
-    },
-  ) =>
-    api.post<{ vaccine: Vaccine }>(`/vaccines/${id}/schedule`, {
-      tz_offset_min: tzOffsetMin(),
-      ...body,
-    }),
-
-  /** Yapıldı işaretle — doktor, yer ve yan etkilerle birlikte. */
-  complete: (
-    id: Id,
-    body: {
-      completed_date?: string;
-      doctor_name?: string | null;
-      location?: string | null;
-      side_effects?: SideEffects | null;
-      note?: string | null;
-    } = {},
-  ) => api.patch<{ vaccine: Vaccine }>(`/vaccines/${id}/complete`, body),
-
-  /** Atlandı işaretlemek ve tamamlamayı geri almak için. */
-  setStatus: (id: Id, status: VaccineStatus) =>
-    api.patch<{ vaccine: Vaccine }>(`/vaccines/${id}/status`, { status }),
-
-  /** Genel güncelleme; çoğunlukla cihaz takvimi kimliklerini geri yazmak için. */
-  update: (id: Id, body: Record<string, unknown>) =>
-    api.put<{ vaccine: Vaccine }>(`/vaccines/${id}`, body),
-
-  remove: (id: Id) => api.delete<{ deleted: boolean }>(`/vaccines/${id}`),
+  removeEntry: (entryId: Id) => api.delete<{ deleted: boolean }>(`/tracker-entries/${entryId}`),
 };
 
 /* ─────────────── Bildirim Merkezi ─────────────── */
 
 export const NOTIFICATION_TYPES = [
-  'vaccine', 'task', 'reminder', 'routine', 'family',
+  'task', 'reminder', 'routine', 'family',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 /**
  * Bildirime dokununca gidilecek ekran — **modül anahtarı**.
  *
- * Sunucu `VaccineDetail` gibi adlar saklamıyor: bu uygulamada kayıt başına
+ * Sunucu ekran adı saklamıyor: bu uygulamada kayıt başına
  * detay ekranı yok, navigasyon ağacı modül anahtarlarından üretiliyor
  * (TEKNIK_DOKUMAN §9, §22.13).
  */
 export type NotificationTarget =
-  | 'vaccines' | 'tasks' | 'reminders' | 'timeline' | 'family' | 'babies';
+  | 'tasks' | 'reminders' | 'timeline' | 'family' | 'babies';
 
 export type AppNotification = {
   id: number;
@@ -1138,7 +1121,7 @@ export type Track = {
    * `audio_url` ile ikisi aynı dosyayı gösteriyor, ama göreli yol cihazın
    * zaten bağlı olduğu origin'e ekleniyor. Mutlak adres ise sunucunun kendini
    * nasıl bildiğine (`PUBLIC_BASE_URL`) bağlı; yerel kurulumda bu
-   * `http://bebektakip.test` olduğu için hiçbir telefon çözemiyor ve çalma
+   * `http://bebiqa.test` olduğu için hiçbir telefon çözemiyor ve çalma
    * sessizce başarısız oluyordu (bkz. `core/api/assets.ts`).
    *
    * Eski sunucu sürümleri bu alanı göndermiyor; `audio_url` bu yüzden yedek
@@ -1217,7 +1200,7 @@ export type ReportSummary = {
   end_date: string;
   feeding: { count: number; total_ml: number; breastfeeding_sec: number; avg_per_day: number };
   sleep: { night_sec: number; nap_sec: number; total_sec: number; wake_count: number; avg_sec_per_day: number };
-  diaper: { count: number; wet_count: number; dirty_count: number; rash_count: number; avg_per_day: number };
+  diaper: { count: number; wet_count: number; dirty_count: number; avg_per_day: number };
 };
 
 export type TrendPoint = Record<string, number | string>;
@@ -1268,252 +1251,4 @@ export const babyService = {
    * düzenleyici üye `404` alır (§5.5).
    */
   resetData: (babyId: Id) => api.delete<ResetDataResult>(endpoints.babies.resetData(babyId)),
-};
-
-/* ─────────────── Modül 15: Gelişim Takibi ─────────────── */
-
-/**
- * Tek bir gün için ölçüm. Üçü de isteğe bağlı ama en az biri dolu olmak
- * zorunda: evde çoğu zaman yalnızca tartı var, boy ve baş çevresi doktor
- * kontrolüne kalıyor.
- */
-export type GrowthMeasurement = {
-  id: number;
-  sync_uuid: string;
-  baby_id: number;
-  /** Takvim günü (`YYYY-AA-GG`) — ölçüm bir an değil, bir gün olayıdır. */
-  measured_on: string;
-  weight_g: number | null;
-  height_cm: number | null;
-  head_cm: number | null;
-  note: string | null;
-  created_by: number;
-  creator_name: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-export type GrowthPoint = { value: number; measured_on: string };
-
-/** Tek bir ölçünün (kilo / boy / baş) zaman içindeki durumu. */
-export type GrowthSeries = {
-  latest: GrowthPoint | null;
-  previous: GrowthPoint | null;
-  /** Doğumdaki değer — bebek profilinden gelir. */
-  birth: number | null;
-  /** latest − previous. */
-  change: number | null;
-  /** latest − birth. */
-  since_birth: number | null;
-  /** İki ölçüm arasındaki günlük hız ("günde 28 g"). */
-  per_day: number | null;
-  count: number;
-};
-
-export type GrowthSummary = {
-  birth_date: string;
-  measurement_count: number;
-  last_measured_on: string | null;
-  weight: GrowthSeries;
-  height: GrowthSeries;
-  head: GrowthSeries;
-};
-
-export type GrowthInput = {
-  measured_on: string;
-  weight_g?: number | null;
-  height_cm?: number | null;
-  head_cm?: number | null;
-  note?: string | null;
-};
-
-export const growthService = {
-  list: (babyId: Id, opts: { from?: string; to?: string; limit?: number } = {}) =>
-    api.get<{ measurements: GrowthMeasurement[] }>(babyPath(babyId, '/growth'), {
-      query: {
-        ...(opts.from ? { from: opts.from } : {}),
-        ...(opts.to ? { to: opts.to } : {}),
-        ...(opts.limit ? { limit: opts.limit } : {}),
-      },
-    }),
-
-  summary: (babyId: Id) =>
-    api.get<GrowthSummary>(babyPath(babyId, '/growth/summary')),
-
-  /**
-   * Ölçüm kaydeder. **Aynı gün varsa üzerine yazar** — sunucu tekil anahtarla
-   * günde tek satır tutuyor, bu yüzden ayrı bir "güncelle" çağrısına gerek
-   * yok: form hangi günü seçtiyse o günün satırı o olur.
-   */
-  save: (babyId: Id, body: GrowthInput) =>
-    api.post<{ measurement: GrowthMeasurement }>(babyPath(babyId, '/growth'), body),
-
-  get: (id: Id) => api.get<{ measurement: GrowthMeasurement }>(`/growth/${id}`),
-
-  /** Günü değiştirmez; yalnızca ölçüleri ve notu günceller. */
-  update: (id: Id, body: Omit<GrowthInput, 'measured_on'>) =>
-    api.put<{ measurement: GrowthMeasurement }>(`/growth/${id}`, body),
-
-  remove: (id: Id) => api.delete<{ deleted: boolean }>(`/growth/${id}`),
-};
-
-/* ────────────────────────── Modül 16 — İlaç Takibi ────────────────────────── */
-
-export const MEDICATION_FORMS = ['syrup', 'drops', 'tablet', 'suppository', 'cream', 'spray', 'other'] as const;
-export type MedicationForm = (typeof MEDICATION_FORMS)[number];
-
-export const MEDICATION_ROUTES = ['oral', 'rectal', 'topical', 'nasal', 'other'] as const;
-export type MedicationRoute = (typeof MEDICATION_ROUTES)[number];
-
-export const DOSE_UNITS = ['ml', 'mg', 'damla', 'adet', 'olcek', 'doz'] as const;
-export type DoseUnit = (typeof DOSE_UNITS)[number];
-
-export const SCHEDULE_TYPES = ['as_needed', 'interval', 'fixed_times'] as const;
-export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
-
-/**
- * Bir ilaç/kür tanımı.
- *
- * `last_dose_at`, `next_due_at` ve `today_given` **türetilmiş** alanlardır:
- * yalnızca liste ucundan gelir, saklanmazlar (doz silinince ya da saati
- * düzeltilince saklanan bir "sonraki doz" sessizce yanlışa düşerdi).
- */
-export type Medication = {
-  id: number;
-  baby_id: number;
-  name: string;
-  form: MedicationForm;
-  strength: string | null;
-  route: MedicationRoute;
-  default_amount: number | null;
-  amount_unit: DoseUnit;
-  schedule_type: ScheduleType;
-  fixed_times: string[] | null;
-  interval_hours: number | null;
-  min_interval_hours: number | null;
-  max_doses_per_day: number | null;
-  started_on: string;
-  ends_on: string | null;
-  prescriber: string | null;
-  reason: string | null;
-  note: string | null;
-  status: 'active' | 'finished' | 'stopped';
-  creator_name?: string | null;
-  created_at?: string;
-  updated_at?: string;
-  last_dose_at?: string | null;
-  next_due_at?: string | null;
-  today_given?: number;
-};
-
-export type MedicationDose = {
-  id: number;
-  baby_id: number;
-  medication_id: number | null;
-  name: string;
-  given_at: string;
-  amount: number | null;
-  amount_unit: DoseUnit;
-  status: 'given' | 'skipped';
-  /** Minimum aralıktan önce verildi — kayıt reddedilmez, işaretlenir (§3b). */
-  is_early: boolean;
-  skip_reason: string | null;
-  note: string | null;
-  entry_source: 'manual' | 'timer' | 'notification' | 'task';
-  creator_name?: string | null;
-  created_at?: string;
-  updated_at?: string;
-};
-
-export type MedicationInput = {
-  name: string;
-  form?: MedicationForm;
-  strength?: string | null;
-  route?: MedicationRoute;
-  default_amount?: number | null;
-  amount_unit?: DoseUnit;
-  schedule_type?: ScheduleType;
-  fixed_times?: string[] | null;
-  interval_hours?: number | null;
-  min_interval_hours?: number | null;
-  max_doses_per_day?: number | null;
-  started_on: string;
-  ends_on?: string | null;
-  prescriber?: string | null;
-  reason?: string | null;
-  note?: string | null;
-};
-
-export type DoseInput = {
-  medication_id?: number | null;
-  /** Kür seçilmediyse zorunlu. */
-  name?: string;
-  given_at: string;
-  amount?: number | null;
-  amount_unit?: DoseUnit;
-  status?: 'given' | 'skipped';
-  skip_reason?: string | null;
-  note?: string | null;
-  entry_source?: 'manual' | 'timer' | 'notification' | 'task';
-};
-
-/** Sıradaki doz özeti — bildirim planlayıcısının okuduğu biçim. */
-export type MedicationDue = {
-  medication_id: number;
-  name: string;
-  amount: number | null;
-  amount_unit: DoseUnit;
-  next_due_at: string;
-  last_dose_at: string | null;
-};
-
-export const medicationService = {
-  list: (babyId: Id, status: 'active' | 'finished' | 'stopped' | 'all' = 'all') =>
-    api.get<{ medications: Medication[] }>(babyPath(babyId, '/medications'), {
-      query: { status, tz_offset_min: tzOffsetMin() },
-    }),
-
-  due: (babyId: Id) =>
-    api.get<{ due: MedicationDue[] }>(babyPath(babyId, '/medications/due'), {
-      query: { tz_offset_min: tzOffsetMin() },
-    }),
-
-  create: (babyId: Id, body: MedicationInput) =>
-    api.post<{ medication: Medication }>(babyPath(babyId, '/medications'), body),
-
-  update: (id: Id, body: Partial<MedicationInput> & { status?: Medication['status'] }) =>
-    api.put<{ medication: Medication }>(`/medications/${id}`, body),
-
-  /** Kürü bitirir; silmez — biten kür geçmişin parçası. */
-  finish: (id: Id, status: 'finished' | 'stopped' = 'finished') =>
-    api.post<{ medication: Medication }>(`/medications/${id}/finish`, { status }),
-
-  remove: (id: Id) => api.delete<{ deleted: boolean }>(`/medications/${id}`),
-
-  doses: (babyId: Id, opts: { medicationId?: Id; from?: string; to?: string; limit?: number } = {}) =>
-    api.get<{ doses: MedicationDose[] }>(babyPath(babyId, '/medication-doses'), {
-      query: {
-        ...(opts.medicationId ? { medication_id: opts.medicationId } : {}),
-        ...(opts.from ? { from: opts.from } : {}),
-        ...(opts.to ? { to: opts.to } : {}),
-        ...(opts.limit ? { limit: opts.limit } : {}),
-      },
-    }),
-
-  /**
-   * Doz kaydı. Yanıt `warnings` taşıyabilir (erken doz, günlük sınır, biten
-   * kür): bunlar **hata değil** — kayıt yazılmıştır, ekran uyarıyı gösterir.
-   */
-  addDose: (babyId: Id, body: DoseInput) =>
-    api.post<{ dose: MedicationDose; warnings: string[] }>(
-      babyPath(babyId, '/medication-doses'),
-      { ...body, tz_offset_min: tzOffsetMin() },
-    ),
-
-  updateDose: (id: Id, body: Partial<DoseInput>) =>
-    api.put<{ dose: MedicationDose }>(`/medication-doses/${id}`, {
-      ...body, tz_offset_min: tzOffsetMin(),
-    }),
-
-  removeDose: (id: Id) => api.delete<{ deleted: boolean }>(`/medication-doses/${id}`),
 };

@@ -5,8 +5,69 @@
 **Backend:** Node.js (Express + TypeScript) REST API + MySQL (WAMP / phpMyAdmin)
 **Erişim modeli:** Çok kullanıcılı — e-posta/şifre ile hesap, bebek bazlı paylaşım ve yetkilendirme
 **Yönetim paneli:** Tarayıcıdan `/admin` (yalnızca sistem yöneticisi)
-**Doküman tarihi:** 2026-11-01 (v2 — çok kullanıcılı mimariye geçiş)
+**Doküman tarihi:** 2026-11-01 (v2 — çok kullanıcılı mimariye geçiş) · **Son güncelleme:** 2026-12-11 — uygulama 1.0.1 (§0.1)
 **Durum:** v1 mobil kabuk çalışıyor; backend geliştirmesi başlıyor
+
+---
+
+## 0. Sürüm Notları
+
+### 0.1 1.0.1 değişiklikleri (11 Aralık 2026)
+
+**Neden:** 1.0.0 Google Play'de "Play Console Şartları — kurumsal hesap
+zorunluluğu" ile reddedildi. Aşı takvimi, ilaç ve klinik ölçüm takibi sunan
+uygulamalar (Medical) yalnızca kurumsal hesapla yayınlanabiliyor. Ürün kişisel
+geliştirici hesabında kalıyor ve **"günlük bebek bakım rutini, beslenme, uyku
+ve aile planlama günlüğü"** olarak konumlanıyor. Analiz ve envanter:
+`modules_doc/yayinhatasi.md` §1–§6; yayın adımları:
+`modules_doc/yayina-cikis-android.md`.
+
+**Kaldırılanlar (gizlenmedi, silindi — uygulama, API, veritabanı):**
+
+| Ne | Nerede | Göç / dosya |
+|---|---|---|
+| Aşı Takibi (`vaccines`), Gelişim Takibi (`growth`), İlaç Takibi (`medication`) modülleri | Ekranlar, servisler, uçlar (`/vaccines*`, `/growth*`, `/medication*` artık 404), tablolar `baby_vaccines`, `vaccine_definitions` (41 satırlık tohum dahil), `growth_measurements`, `medications`, `medication_doses`; `modules` satırları | `030_remove_health_features.sql` |
+| Bebek profilinde kan grubu, prematüre / gebelik haftası, baş çevresi; düzeltilmiş yaş | `babies` sütunları düşürüldü; mobil form ve tipler | 030; SQLite v8 |
+| Doğum kilosu / boyu **arayüzden** | Mobil form ve tipten kalktı; **sunucuda sütun ve API alanı duruyor** (030 bunlara dokunmuyor) | — |
+| Bezde pişik derecesi ve krem (`rash_status`, `has_rash`, `cream_applied`) | `diapers` sütunları, rapor metrikleri (`rash_count`, `worst_rash_status`) | 030 |
+| Ek gıda tepkisinde `allergic`; alerji kartı ve `/solid/allergies` | `feedings.reaction` → `loved·neutral·disliked` | 030 |
+| Görev türleri `medicine`, `vaccine` | `tasks.task_type` → `formula_prep·breast_milk_feed·care·custom` (eski satırlar `custom`) | 030 |
+| Hatırlatıcı kategorileri `medicine`, `vaccine`, `doctor` | `reminders.reminder_type` (eski satırlar `custom`) | 030 |
+| Bildirim türü `vaccine`; ilaç/ölçüm içerikli `routine` satırları | `notifications`; `activity_log.entity`'den `vaccine·growth·medication` | 030 |
+| `v_timeline`'daki ilaç dozu kolu | Görünüm yeniden kuruldu | 030 |
+| `MedicalDisclaimer.tsx`, `vaccineAlarms.ts`, `medicationAlarms.ts`, `vaccines_v2` kanalı | Mobil | — |
+| Tanıtım sitesi metinleri (`src/site/index.html`) | Başlık, meta, özellik kartları | — |
+
+**Cihazdaki kalıntılar:** `src/core/notifications/legacyCleanup.ts`
+(`purgeLegacyNotifications`, `App.tsx` açılışında) eski `vaccine`/`medication`
+türündeki planlı ve gösterilmiş bildirimleri iptal eder, `vaccine*` /
+`medication*` önekli Android kanallarını siler. Her açılışta çalışır, ilk
+çalışmadan sonra bir şey eşleşmez; hiçbir koşulda `throw` etmez. SQLite
+şeması v8 eski yerel tabloları düşürür, katalog önbelleği ve yazma
+kuyruğundaki eski satırları siler, bebek tablosundaki klinik sütunları
+boşaltır (`src/core/db/index.ts`).
+
+**Eklenenler:**
+
+- **Takip Sistemi (`trackers`)** — kullanıcının kendi adlandırdığı tarihli
+  kontrol listeleri: §22.12. Göçler `031_trackers.sql`,
+  `032_tracker_icon_library.sql`.
+- **Hesap silme** — `DELETE /api/v1/auth/me`, Ayarlar > Veriler > "Hesabımı
+  sil", web sayfası `/hesap-silme`: §24.
+- **Yasal metinler** — kaynak kök dizindeki `sozlesmeler.md`; göç
+  `033_legal_texts_1_0_1.sql` beş sayfayı (`gizlilik-politikasi`,
+  `kvkk-aydinlatma-metni`, `acik-riza-metni`, `kullanim-sartlari`,
+  `hesap-silme`) slug'a göre upsert eder ve iki onayın sürümünü **3**'e
+  çıkarır (§7.8): mevcut kullanıcılara bir kez yeniden onay sorulur.
+
+**Sürüm:** `app.json` → `version` 1.0.1, Android `versionCode` 5, iOS
+`buildNumber` 2.
+
+**Kural (kalıcı):** Uygulamaya sağlık/tıbbi çağrışımlı modül, alan, görev
+türü, hatırlatıcı kategorisi, bildirim metni, ikon veya örnek metin
+eklenmez. Bu doküman içinde aşı, ilaç, gelişim, pişik, alerji, kan grubu,
+prematüre geçen yerler yalnızca **tarihçe** olarak kalmıştır ve "1.0.1'de
+kaldırıldı" notu taşır.
 
 ---
 
@@ -30,13 +91,18 @@ Ebeveynin bir veya birden fazla bebeğin **beslenme**, **emzirme**, **uyku**, **
 | 10 | Kullanıcı hesapları | E-posta + şifre ile kayıt ve giriş; her ebeveynin kendi profili |
 | 11 | Paylaşım ve yetkilendirme | Bebeği oluşturan kişi; anne, baba, dede, babaanne, anneanne, hala, teyze, amca, dayı, kardeş gibi yakınları davet eder ve yetki verir |
 | 12 | Denetim izi | Her kaydın kim tarafından, hangi saatte girildiği; diğer ebeveynler görebilir |
-| 13 | Bez değişimi | Cis / kaka / karışık, pişik notu — paylaşımlı kullanımın tipik örneği |
+| 13 | Bez değişimi | Cis / kaka / karışık / kuru, renk ve not — paylaşımlı kullanımın tipik örneği |
 | 14 | Yönetim paneli | Sistem yöneticisinin tarayıcıdan eriştiği operasyon paneli |
+| 15 | Takip Sistemi (1.0.1) | Kullanıcının adlandırdığı, içi boş tarihli kontrol listeleri (§22.12) |
+| 16 | Hesap silme (1.0.1) | Uygulama içinden ve web'den hesap + veri silme (§24) |
 
-### 1.2 Kapsam Dışı (v2+ için not)
+### 1.2 Kapsam Dışı
 
-Büyüme/gelişim grafikleri (kilo-boy-baş çevresi), aşı takvimi, ilaç takibi,
-bulut yedekleme, iOS yayını, ebeveynler için web arayüzü (yönetim paneli yalnızca
+**Kalıcı olarak kapsam dışı (1.0.1, Play politikası — §0.1):** sağlık/tıbbi
+özellikler — büyüme/ölçüm grafikleri, aşı takvimi, ilaç takibi, klinik
+alanlar. Bunlar ürün kararı olmadan geri eklenmez.
+
+**v2+ için not:** bulut yedekleme, iOS yayını, ebeveynler için web arayüzü (yönetim paneli yalnızca
 sistem yöneticisine açıktır), gerçek zamanlı canlı senkronizasyon (WebSocket).
 
 ---
@@ -280,14 +346,13 @@ CREATE TABLE babies (
   gender        ENUM('kiz','erkek','belirtilmedi') NOT NULL DEFAULT 'belirtilmedi',
   birth_date    DATE            NOT NULL,
   birth_time    TIME            NULL,              -- doğum saati (opsiyonel)
-  -- Doğum ölçüleri (009). FLOAT yuvarlama hatası ürettiği için DECIMAL/INT:
+  -- Doğum ölçüleri (009). FLOAT yuvarlama hatası ürettiği için DECIMAL/INT.
+  -- 1.0.1: mobil arayüzden kalktı; sütun ve API alanı geriye uyumluluk için duruyor.
   birth_weight_g        INT UNSIGNED     NULL,     -- gram, tam sayı (200–9000)
   birth_height_cm       DECIMAL(4,1)     NULL,     -- 20–80
-  head_circumference_cm DECIMAL(4,1)     NULL,     -- 15–60
-  is_premature          TINYINT(1)       NOT NULL DEFAULT 0,
-  gestational_age_weeks TINYINT UNSIGNED NULL,     -- prematüre ise ZORUNLU (20–42)
+  -- head_circumference_cm, is_premature, gestational_age_weeks, blood_type:
+  -- 1.0.1'de göç 030 ile DÜŞÜRÜLDÜ (§0.1).
   photo_path    VARCHAR(255)    NULL,              -- /uploads/babies/{rastgele}.jpg
-  blood_type    ENUM('A+','A-','B+','B-','AB+','AB-','0+','0-') NULL,
   note          VARCHAR(500)    NULL,
   created_by    BIGINT UNSIGNED NOT NULL,          -- SAHİP; paylaşım yetkisi yalnızca onda
   updated_by    BIGINT UNSIGNED NULL,
@@ -508,8 +573,7 @@ CREATE TABLE diapers (
   consistency    ENUM('normal','yumusak','sulu','sert') NULL,
   color          ENUM('sari','yesil','kahverengi','siyah','kirmizi','diger') NULL,
   amount         ENUM('az','orta','cok') NULL,
-  has_rash       TINYINT(1)      NOT NULL DEFAULT 0,
-  cream_applied  TINYINT(1)      NOT NULL DEFAULT 0,
+  -- has_rash / rash_status / cream_applied: 1.0.1'de göç 030 ile DÜŞÜRÜLDÜ.
   note           VARCHAR(500)    NULL,
   created_by     BIGINT UNSIGNED NOT NULL,
   updated_by     BIGINT UNSIGNED NULL,
@@ -791,7 +855,7 @@ INSERT INTO modules (module_key, title, description, icon, is_core, default_on, 
 ('bottle',        'Biberon',         'Anne sütü / formül mama, ml-cl',     'bottle',   0, 1, 1,  3),
 ('solid',         'Ek Gıda',         'Mama ve katı gıda kaydı',            'bowl',     0, 0, 0,  4),
 ('sleep',         'Uyku Takibi',     'Gece uykusu ve şekerleme',           'moon',     0, 1, 1,  5),
-('diaper',        'Bez Değişimi',    'Cis / kaka, pişik ve krem notu',     'diaper',   0, 1, 1,  6),
+('diaper',        'Bez Değişimi',    'Cis / kaka, renk ve not',            'diaper',   0, 1, 1,  6),
 ('music',         'Ninni & Müzik',   'Uyutma müzikleri, uyku zamanlayıcı', 'music',    0, 1, 1,  7),
 ('reminders',     'Hatırlatıcılar',  'Periyodik bildirim planlama',        'bell',     0, 1, 1,  8),
 ('timeline',      'Günlük Akış',     'Kronolojik kayıt akışı',             'timeline', 0, 1, 1,  9),
@@ -799,6 +863,10 @@ INSERT INTO modules (module_key, title, description, icon, is_core, default_on, 
 ('reports',       'Raporlar',        'Günlük/haftalık özet',               'chart',    0, 0, 0, 11),
 ('pumping',       'Süt Sağma',       'Pompa ile sağma kaydı',              'pump',     0, 0, 0, 12);
 ```
+
+> Sonradan göçlerle eklenen satırlar: `tasks` (012), `trackers` (031, sıra 14).
+> 015/019/023 ile eklenen `vaccines`, `growth`, `medication` satırları 1.0.1'de
+> göç 030 ile **silindi** (§0.1).
 
 > `family` modülü yalnızca bebeğin **sahibine** yönetim ekranı gösterir; `editor` ve
 > `viewer` üyeler aynı ekranda yalnızca aile listesini okunur biçimde görür.
@@ -1231,7 +1299,7 @@ kullanılır. URL'in sonundaki `?v=<mtime>` önbellek kırıcıdır: logo deği�
 adres de değişir, cihaz eski görseli göstermez.
 
 **Cihaz tarafı.** Sunucu adresleri kanonik origin'le (`PUBLIC_BASE_URL`,
-yerelde `http://bebektakip.test`) döndürür. İstemci başka bir adrese
+yerelde `http://bebiqa.test`) döndürür. İstemci başka bir adrese
 bağlanıyorsa `core/api/assets.ts` origin'i bağlanılabilir olanla değiştirir ve
 gerekiyorsa sanal konak adını `Host` başlığıyla taşır (§8.6). İşlev üç kural
 uygular — göreli yol, bilinen kanonik önek, ve savunma amaçlı: tanınmayan
@@ -1528,14 +1596,21 @@ açıyordu. Yayında sayfa yoksa alan doğrudan Sayfalar ekranına bağlantı ve
 (`migrations/022`) · **Uçlar:** `GET /consents`, `GET /consents/me`,
 `POST /consents/accept`
 
-Uygulama bebeğe ait **sağlık ve gelişim** verisi tutuyor; bu KVKK'da özel
-nitelikli kişisel veri. İki ayrı beyan toplanıyor ve ikisi hukuken aynı şey
-**değil**:
+Uygulama bir çocuğa ait günlük bakım kayıtlarını tutuyor. (1.0.0'da
+"sağlık ve gelişim verisi" ifadesi kullanılıyordu; sağlık özellikleri 1.0.1'de
+kaldırıldı ve metinler göç 033 ile yenilendi, onay sürümü **3** — §0.1.)
+İki ayrı beyan toplanıyor ve ikisi hukuken aynı şey **değil**:
 
 | Tür (`kind`) | Ne | Geri alınabilir mi |
 |---|---|---|
 | `aydinlatma` | "KVKK Aydınlatma Metni'ni okudum ve anladım." — aydınlatma yükümlülüğünün yerine getirildiğinin beyanı | Hayır; metin değişirse **yenilenir** |
-| `acik_riza` | "Velisi/vasisi olduğum çocuğa ait sağlık ve gelişim verilerinin işlenmesine açık rıza veriyorum." | Evet (KVKK m.7) — `user_consents.withdrawn_at` |
+| `acik_riza` (kod `acik_riza_saglik` — tarihsel ad, değiştirilmedi) | "Velisi/vasisi olduğum çocuğa ait günlük bakım kayıtlarının Açık Rıza Metni'nde belirtilen amaçlarla işlenmesine ve saklanmasına açık rıza veriyorum." | Evet (KVKK m.7) — `user_consents.withdrawn_at` |
+
+Metinlerin kaynağı kök dizindeki `sozlesmeler.md`; canlıya göç `033` ile
+gider (sayfalar `gizlilik-politikasi`, `kvkk-aydinlatma-metni`,
+`acik-riza-metni`, `kullanim-sartlari`, `hesap-silme`). Onay satırları
+`page_slug` ile bu sayfalara bağlanır. Metin değişecekse önce
+`sozlesmeler.md` düzenlenir.
 
 #### Neden `users` üzerinde iki bayrak değil
 
@@ -1600,7 +1675,7 @@ bu iki sorun üretiyordu: `.env.local` kopyalanmayı unutulduğunda geliştirme
 derlemesi sessizce canlı veriye bağlanıyordu, ve yayın adresi kaynak kodun
 içinde duruyordu. Yayın derlemesinde adres EAS ortam değişkeniyle verilir
 (`eas.json` → `env`). Yerel geliştirme kurulumu — Apache sanal konağı
-`bebektakip.test` → `127.0.0.1:4000` — §17.3'te duruyor; Express'e doğrudan
+`bebiqa.test` → `127.0.0.1:4000` — §17.3'te duruyor; Express'e doğrudan
 `:4000` ile bağlanmak Apache bağımlılığını tamamen kaldırır.
 **Kimlik doğrulama:** `Authorization: Bearer <access_token>`
 **Yanıt zarfı:**
@@ -1646,6 +1721,7 @@ uç noktaları belirtir.
 | GET | `/auth/me` | auth | Profil + bağlı bebek sayısı |
 | PUT | `/auth/me` | auth | Ad, telefon, dil güncelleme |
 | PUT | `/auth/me/password` | auth | `{ current_password, new_password }` |
+| DELETE | `/auth/me` | auth | `{ password }` → hesabı ve verileri kalıcı siler (1.0.1, §24) |
 | POST | `/auth/me/avatar` | auth | `multipart` profil fotoğrafı |
 | GET | `/auth/sessions` | auth | Açık oturumlar (cihaz, son kullanım) |
 | DELETE | `/auth/sessions/{id}` | auth | Belirli oturumu kapat |
@@ -1691,14 +1767,12 @@ uç noktaları belirtir.
 | GET/POST/PUT/DELETE | `/babies/{id}/reminders` | viewer / **editor** | Hatırlatıcı CRUD |
 | GET/POST/PUT/DELETE | `/babies/{id}/quiet-hours` | viewer / **editor** | Sessiz saat CRUD |
 | POST | `/notifications/log` | editor | Bildirim sonucunu raporla |
-| GET | `/babies/{id}/vaccines` | viewer | `?category=mandatory,optional,custom&status=` → aşı takvimi |
-| POST | `/babies/{id}/vaccines` | **editor** | Kütüphaneden ya da elle aşı ekleme |
-| GET | `/vaccines/library` | auth | Sistem aşı kütüphanesi (`?category=`) — bebeğe bağlı değil |
-| GET | `/vaccines/{id}` | viewer (üyelik) | Tekil aşı kaydı |
-| POST | `/vaccines/{id}/schedule` | editor | Tarih · saat · yer + aile ferdine görev atama |
-| PATCH | `/vaccines/{id}/complete` | editor | Yapıldı işaretle; doktor, yer, yan etkiler |
-| PATCH | `/vaccines/{id}/status` | editor | `pending` \| `completed` \| `skipped` |
-| PUT/DELETE | `/vaccines/{id}` | editor | Düzenleme / yumuşak silme |
+| GET/POST | `/babies/{id}/trackers` | viewer / **editor** | Takip Sistemi listesi / oluşturma (§22.12) |
+| PATCH/DELETE | `/trackers/{id}` | editor | Düzenleme / yumuşak silme |
+| GET/POST | `/trackers/{id}/items` | viewer / editor | Öğeler; tek öğe ya da `{ items: [] }` |
+| PATCH/DELETE | `/tracker-items/{id}` | editor | Öğe düzenleme / silme |
+| POST | `/tracker-items/{id}/complete` · `/skip` · `/reopen` | editor | Durum geçişleri |
+| GET | `/babies/{id}/tracker-items/upcoming` | viewer | `?days=60` → cihaz bildirim planı |
 | GET | `/notifications` | auth | `?baby_id=&unread_only=&type=&limit=` → kullanıcının bildirim kutusu |
 | GET | `/notifications/unread-count` | auth | `?baby_id=` → rozet sayısı |
 | PATCH | `/notifications/{id}/read` | auth | Tekil okundu |
@@ -1884,7 +1958,7 @@ girer.
 **Neden kanonik origin ayrı bir değişken.** Sunucu, yüklenen dosyaların
 adresini kendi `PUBLIC_BASE_URL` değeriyle döndürüyor. Yerel geliştirmede
 istemci `http://10.0.2.2` adresine bağlanırken sunucu hâlâ
-`http://bebektakip.test/uploads/...` döndürür; `assets.ts` öneki çevirebilsin
+`http://bebiqa.test/uploads/...` döndürür; `assets.ts` öneki çevirebilsin
 diye ikisini ayrı bilmek zorunda. Tek değerden türetilseydi önek eşleşmez,
 çeviri sessizce atlanır ve emülatörde hiçbir fotoğraf yüklenmezdi. Canlı
 kurulumda ikisi aynıdır ve çeviri kimlik işlevi görür.
@@ -1897,7 +1971,7 @@ Değişiklikten sonra uygulamanın yeniden yüklenmesi (Reload) yeter, geliştir
 sunucusunu yeniden başlatmak gerekmez.
 
 > **Canlı sunucuda `PUBLIC_BASE_URL` de güncellenmeli.** Logo, bebek fotoğrafı
-> ve müzik adresleri sunucuda bu değerle üretiliyor; `http://bebektakip.test`
+> ve müzik adresleri sunucuda bu değerle üretiliyor; `http://bebiqa.test`
 > kalırsa istemci onları çözemez.
 
 ---
@@ -2106,12 +2180,11 @@ düğmeyle `BottomSheet` içinde açılıyor. Ekranın işi **kayıtları göste
 |-------|-------|-------|
 | Biberon | `+ Biberon ekle` | içerik, miktar + birim, hızlı miktar, süre, not |
 | Ek Gıda | `+ Ek gıda ekle` | `SolidFormSheet` |
-| Bez Değişimi | `+ Bez değişimi ekle` | tür, renk/kıvam, pişik, krem, not |
+| Bez Değişimi | `+ Bez değişimi ekle` | tür, renk/kıvam, not (pişik/krem 1.0.1'de kaldırıldı) |
 | Süt Sağma | `+ Sağma ekle` (**en üstte**) | `PumpingFormSheet` |
-| İlaç Takibi | `+ İlaç ekle` / `Tek seferlik doz` | `MedicationFormSheet`, `DoseSheet` |
 | Hatırlatıcılar | `+ Yeni hatırlatıcı`, `+ Sessiz saat ekle` | aynı form, düzenleme de aynı sayfada |
 | Görevler | `+ Yeni görev` | aynı form, düzenleme de aynı sayfada |
-| Gelişim | `+ Ölçüm ekle` | geçmişten bir satıra dokunmak da bu sayfayı açar |
+| Takip Sistemi | Ana ekrandaki bölümün `+`'sı / detayda `Öğe ekle` | `TrackerFormSheet`, `TrackerItemSheet` (§22.12) |
 | Aile ve Yetkiler | `+ Aileye birini davet et` | e-posta, yakınlık, yetki |
 
 Üç ortak kural:
@@ -2402,7 +2475,7 @@ Bölümler sırasıyla:
 | Bölüm | İçerik |
 |-------|--------|
 | Başlık | İkon, kaydın adı, tam tarih-saat |
-| Uyarı | Yalnızca gerektiğinde: alerjik tepki, şiddetli pişik |
+| Uyarı | Yalnızca gerektiğinde (1.0.1'e kadar alerjik tepki ve pişik için kullanılıyordu; bu alanlar kaldırıldı) |
 | Rakamlar | En fazla üç `StatTile` — süre, miktar, tepki gibi |
 | Ayrıntılar | Etiket/değer listesi; **boş değerli satırlar çizilmez** |
 | Not | Varsa ebeveyn notu |
@@ -2544,8 +2617,7 @@ satırında kalır: hangi alanın sorunlu olduğunu yalnızca form biliyor, gene
 bir pencere onu söyleyemez.
 
 **Kapsam.** Veri yazan form düğmeleri: biberon, bez, ek gıda, sağma, uyku
-("Uyandı"), emzirme özeti, görev, hatırlatıcı, sessiz saat, aşı (randevu /
-yapıldı / takvime ekle), bebek profili, davet oluşturma ve kabul, profil
+("Uyandı"), emzirme özeti, görev, hatırlatıcı, sessiz saat, takip sistemi ve öğesi, bebek profili, davet oluşturma ve kabul, profil
 bilgileri. Dışarıda kalanlar ve nedenleri:
 
 | Düğme | Neden |
@@ -2900,10 +2972,13 @@ await notifee.createTriggerNotification(
 | `reminders_v2` | HIGH | `bildirim2.mp3` | Besleme, uyku, bez hatırlatıcıları |
 | `tasks_v2` | HIGH | `bildirim5.mp3` | Görev saati geldiğinde |
 | `tasks_overdue_v2` | HIGH | `bildirim6.mp3` | Görev saati geçtiği hâlde tamamlanmadığında |
-| `vaccines_v2` | HIGH | `bildirim4.mp3` | Aşı günü yaklaştığında |
+| `trackers_v1` | HIGH | `bildirim2.mp3` (hatırlatıcı sesi) | Takip Sistemi öğesinin günü/saati (§22.12) |
 | `events_v2` | MAX | `bildirim2.mp3` (ALARM akışı) | Etkinlik uyarıları, yüksek sesli |
 | `live_timer` | LOW (ongoing) | yok | Çalışan kronometre durum satırı (§12.7) |
 | `task_live` | LOW (ongoing) | yok | Açık görevlerin kalıcı satırı (§12.8) |
+
+> 1.0.0'daki `vaccines_v2` ("Aşı hatırlatmaları") kanalı 1.0.1'de kaldırıldı;
+> güncellenen cihazlarda açılışta `legacyCleanup.ts` siler (§0.1).
 
 > Yukarıdaki kod örneği **tarihsel**: `notifee` değil `expo-notifications`
 > kullanılıyor (`scheduler.ts`). Sessiz saat ayrı bir kanalla değil, bildirim
@@ -3107,7 +3182,7 @@ isteğine sunucunun tanımadığı bir anahtar koymamak için.
 **Planlama yolu ayrıldı.** Periyodik hatırlatıcılar DAILY tetikleyiciyle
 kuruluyor ve orada "14 gün önce" diye bir kavram yok; ayrıca ön uyarılar
 yalnızca tekrar eden dalda uygulanıyordu, tek seferlik kayıtlarda sessizce
-yok sayılıyordu. Etkinlikler bu yüzden **aşı ve görev uyarılarıyla aynı yoldan**
+yok sayılıyordu. Etkinlikler bu yüzden **görev ve takip öğesi uyarılarıyla aynı yoldan**
 geçer: hedef an + `alarmSlots()`.
 
 ```ts
@@ -3126,9 +3201,9 @@ doğru olanıdır.
 önce" uyarısı ancak etkinlik 14 günden yakınsa plana girerdi — yani
 kullanıcının seçtiği en erken uyarı hiç kurulmazdı. Daha uzaktaki etkinlikler
 şimdilik planlanmaz; uygulama her ön plana gelişte yeniden eşitlendiği için
-sıra geldiğinde eklenirler (aşı takvimiyle aynı desen).
+sıra geldiğinde eklenirler.
 
-**Sessiz saat uygulanmaz.** Görev ve aşı uyarılarıyla aynı gerekçe: kullanıcı
+**Sessiz saat uygulanmaz.** Görev ve takip öğesi uyarılarıyla aynı gerekçe: kullanıcı
 etkinliğin saatini kendi seçti ve bu uyarıların amacı kaçırılmamak. Form da bu
 yüzden etkinlikte sessiz saat anahtarını göstermez — karşılığı olmayan bir
 anahtar göstermek yanlış söz vermek olurdu.
@@ -3183,7 +3258,7 @@ dakikalık tavanı paylaşıyordu; 14/7/2 günlük uyarılar `422` ile reddedili
 |------------|-------|----------------|
 | `alarmFields` | 1440 (1 gün) | Görev — aynı günün işi, "üç hafta önce uyar" anlamsız olurdu |
 | `reminderAlarmFields` | **20160 (14 gün)** | Hatırlatıcı — etkinlik uyarıları |
-| `longAlarmFields` | 40320 (4 hafta) | Aşı |
+| `longAlarmFields` / `MAX_OFFSET_MIN_LONG` | 40320 (4 hafta) | Takip Sistemi (1.0.0'da aşı) |
 
 Tavan görevle **paylaşılmadı**: tek bir sabite çıkılsaydı görevde de anlamsız
 değerler sessizce kabul edilirdi. Kademeler `src/lib/alarms.test.ts` ile
@@ -3487,8 +3562,9 @@ Dynamic Island ve gerçekten akan sayaç için yükseltme yolu
 | Hatırlatıcı | `bildirim2.mp3` | 4 | Kanal `reminders_v2` + uygulama içi |
 | Görev saati | `bildirim5.mp3` | 4 | Kanal `tasks_v2` + uygulama içi |
 | Gecikmiş görev | `bildirim6.mp3` | 4 | Kanal `tasks_overdue_v2` + uygulama içi |
-| Aşı ön uyarısı | `bildirim4.mp3` | 2 | Kanal `vaccines_v2` + uygulama içi |
-| Aşı günü (ofset 0) | `bildirim4.mp3` | 4 | Kanal `vaccines_v2` + uygulama içi |
+| Takip öğesi | `bildirim2.mp3` | hatırlatıcıyla aynı | Kanal `trackers_v1` + uygulama içi |
+
+> 1.0.0'daki aşı uyarıları (`bildirim4.mp3`, kanal `vaccines_v2`) 1.0.1'de kaldırıldı.
 
 #### Dosyalar pakete gömülüdür
 
@@ -3667,16 +3743,17 @@ Modül 1'in sözleşmesi. `*` ile işaretli alanlar zorunludur.
 | `gender` * | ENUM | `kiz` · `erkek` · `belirtilmedi` |
 | `birth_date` * | DATE | `YYYY-AA-GG`; gelecek tarih reddedilir |
 | `birth_time` | TIME | |
-| `birth_weight_g` | INT | **Gram**, tam sayı. 200–9000 |
-| `birth_height_cm` | DECIMAL(4,1) | 20–80 |
-| `head_circumference_cm` | DECIMAL(4,1) | 15–60 |
-| `is_premature` | TINYINT(1) | Varsayılan `0` |
-| `gestational_age_weeks` | TINYINT | 20–42; prematüre ise **zorunlu** |
-| `blood_type` | ENUM | `A+` `A-` `B+` `B-` `AB+` `AB-` `0+` `0-` |
+| `birth_weight_g` | INT | **Gram**, tam sayı. 200–9000 — 1.0.1'den beri mobilde girilmez; API alanı duruyor |
+| `birth_height_cm` | DECIMAL(4,1) | 20–80 — aynı |
 | `photo_path` | VARCHAR(255) | `/uploads/babies/...`; yanıtta `photo_url` olarak mutlak adres de döner |
 | `note` | VARCHAR(500) | |
 | `created_by` / `updated_by` | BIGINT | Denetim izi (§6.2) |
 | `created_at` / `updated_at` / `deleted_at` | DATETIME(3) | Silme **yumuşaktır** |
+
+> **1.0.1:** `head_circumference_cm`, `is_premature`, `gestational_age_weeks`,
+> `blood_type` göç 030 ile düşürüldü; API bunları artık kabul etmez ve
+> döndürmez. Mobil formda kalanlar: ad, soyad, cinsiyet, doğum tarihi/saati,
+> not, fotoğraf (§0.1).
 
 **Ölçüler neden FLOAT değil?** `FLOAT` yuvarlama hatası üretir; 50.1 cm geri
 okunduğunda 50.099998 olabilir. Uzunluklar `DECIMAL(4,1)` (tam), ağırlık tam
@@ -3709,9 +3786,7 @@ sayı **gram** olarak saklanır — böylece kg↔g dönüşümünde kayıp olma
 {
   "first_name": "Deniz", "last_name": "Yılmaz",
   "gender": "kiz", "birth_date": "2026-03-10", "birth_time": "04:25",
-  "birth_weight_g": 2450, "birth_height_cm": 46.5, "head_circumference_cm": 32.1,
-  "is_premature": true, "gestational_age_weeks": 34,
-  "blood_type": "0+", "note": "34 haftalık doğdu"
+  "note": "Gece doğdu"
 }
 
 // 201 yanıt (data)
@@ -3719,10 +3794,9 @@ sayı **gram** olarak saklanır — böylece kg↔g dönüşümünde kayıp olma
   "baby": {
     "id": 7, "sync_uuid": "…", "first_name": "Deniz", "last_name": "Yılmaz",
     "gender": "kiz", "birth_date": "2026-03-10", "birth_time": "04:25:00",
-    "birth_weight_g": 2450, "birth_height_cm": 46.5, "head_circumference_cm": 32.1,
-    "is_premature": true, "gestational_age_weeks": 34,
-    "photo_path": null, "photo_url": null, "blood_type": "0+",
-    "note": "34 haftalık doğdu", "owner_id": 3,
+    "birth_weight_g": null, "birth_height_cm": null,
+    "photo_path": null, "photo_url": null,
+    "note": "Gece doğdu", "owner_id": 3,
     "my_permission": "owner", "is_owner": true
   }
 }
@@ -3735,7 +3809,7 @@ sayı **gram** olarak saklanır — böylece kg↔g dönüşümünde kayıp olma
 > `.default(...)` değerleri `.partial()` sonrasında da çalışır. Alan hiç
 > gönderilmese bile varsayılanla dolduruluyordu, yani *yalnızca notu güncelleyen*
 > bir istek `gender` alanını sessizce `belirtilmedi`'ye çeviriyordu. Varsayılanı
-> olan alanlar (`gender`, `is_premature`) artık güncelleme şemasında
+> olan alanlar (`gender`; 1.0.1'e kadar `is_premature`) artık güncelleme şemasında
 > varsayılansız `optional()` ile eziliyor. Regresyon testi: §20.
 
 ### 14.0.2 Doğrulama Kuralları
@@ -3743,16 +3817,12 @@ sayı **gram** olarak saklanır — böylece kg↔g dönüşümünde kayıp olma
 | Kural | Yanıt |
 |-------|-------|
 | `birth_date` gelecekte | `422 VALIDATION_ERROR` · `birth_date` |
-| `is_premature = true` ve `gestational_age_weeks` yok | `422` · `gestational_age_weeks` |
-| `is_premature = false` ama `gestational_age_weeks` dolu | `422` · `gestational_age_weeks` |
 | Ölçü aralık dışı (ör. gram alanına 2.45 yazmak) | `422` · ilgili alan |
-| Listede olmayan kan grubu | `422` · `blood_type` |
 
-Prematüre tutarlılığı, kısmi güncellemede **gönderilen değil yürürlüğe girecek**
-duruma göre denetlenir; aksi hâlde yalnız `is_premature:false` göndererek
-gebelik haftası kayıtta asılı kalabilirdi.
+(1.0.1'e kadar burada prematüre/gebelik haftası tutarlılığı ve kan grubu
+listesi kuralları vardı; alanlar kaldırıldı.)
 
-Ölçü aralıkları tıbbi kesinlik için değil, **birim hatasını yakalamak** için
+Ölçü aralıkları kesinlik için değil, **birim hatasını yakalamak** için
 vardır: 2.45 (kg) gram alanına yazılırsa ya da boy mm olarak gönderilirse istek
 sessizce kabul edilmek yerine reddedilir.
 
@@ -3792,23 +3862,11 @@ export function calcAge(birthDate: string, now = dayjs()) {
 
 Yaş değeri **saklanmaz**, her gösterimde `birth_date`'ten hesaplanır. Gün değişiminde otomatik güncellenmesi için `AppState` `active` olduğunda yeniden hesap yapılır.
 
-### 14.1.1 Düzeltilmiş Yaş (Prematüre)
+### 14.1.1 Düzeltilmiş Yaş (Prematüre) — **1.0.1'de kaldırıldı**
 
-Prematüre bebeklerde gelişim, doğum tarihine göre değil **beklenen doğum
-tarihine** göre izlenir. 40 hafta tam gebelik kabul edilir:
-
-```
-eksik_gun        = (40 - gestational_age_weeks) × 7
-duzeltilmis_gun  = gercek_yas_gun - eksik_gun
-```
-
-- 34 haftalık doğan 3 aylık bir bebek → `(40-34)×7 = 42` gün geri → **düzeltilmiş yaş ≈ 1 ay 18 gün**.
-- Düzeltilmiş yaş **negatife düşebilir** (beklenen doğum tarihi henüz gelmemiştir); bu durumda "term'e X gün" biçiminde gösterilir, sıfıra kırpılmaz — kırpmak bilgiyi gizlerdi.
-- Düzeltme yalnızca `is_premature = true` ve `gestational_age_weeks < 40` iken uygulanır.
-- Arayüz **ikisini birden** gösterir: gerçek yaş birincil, düzeltilmiş yaş altında "düzeltilmiş" etiketiyle. Yalnız düzeltilmişi göstermek ebeveyni yanıltırdı.
-
-Dünya Sağlık Örgütü uygulamasında düzeltme 2 yaşa kadar anlamlıdır; sonrasında
-arayüz düzeltilmiş yaşı göstermeyi bırakır.
+Gebelik haftasına göre düzeltilmiş yaş hesabı ve gösterimi, prematüre/gebelik
+haftası alanlarıyla birlikte 1.0.1'de kaldırıldı (§0.1). Yaş yalnızca
+`birth_date`'ten hesaplanır (§14.1).
 
 ### 14.2 Fotoğraf İşleme
 
@@ -3863,6 +3921,10 @@ GET /timeline?baby_id=1&date=2026-11-01
 | Uyku | 😴 Uyku (Gece) | `22:30 → 05:40 · 7 sa 10 dk · 2 kez uyandı` |
 | Müzik | 🎵 Ninni | `22:40 · Deniz Dalgaları · 18 dk · Zamanlayıcı 30 dk` |
 | Bildirim | 🔔 Hatırlatıcı | `18:05 · Emzirme hatırlatıldı` / `03:00 · Sessiz saat nedeniyle 06:31'e ertelendi` |
+
+> 1.0.1: `v_timeline` kolları besleme (emzirme, biberon, ek gıda, su), uyku,
+> bez ve müzik. 1.0.0'daki ilaç dozu kolu göç 030 ile kaldırıldı. Takip
+> Sistemi öğeleri akışa **düşmez** (§22.12).
 
 ### 15.3 UI Davranışları
 
@@ -3969,10 +4031,25 @@ C:\bebektakip\                         # React Native uygulaması (ayrı kök �
         │   ├── music/         (player.ts, sleepTimer.ts, screens/)
         │   ├── reminders/     (screens/, scheduler.ts)
         │   ├── timeline/      (screens/, ActivityScreen.tsx)
-        │   └── reports/
+        │   ├── reports/
+        │   ├── pumping/, tasks/
+        │   └── trackers/      (TrackerSection, TrackerDetailScreen, TrackerFormSheet,
+        │                       TrackerItemSheet, trackerUi, trackerFormat, iconCatalog,
+        │                       useTrackerStore) — 1.0.1, §22.12
         └── screens/           (Login, Register, Profile, ForgotPassword, Home,
                                 Settings, ModuleSettings, Profile, Onboarding)
 ```
+
+> **1.0.1 notu.** Ağaç ilk tasarımı gösteriyor; güncel dosyalar için depoya
+> bakın. 1.0.0'da var olan `modules/vaccines/`, `modules/medication/`,
+> `modules/growth/`, `components/MedicalDisclaimer.tsx`,
+> `core/notifications/{vaccineAlarms,medicationAlarms}.ts` ve backend'de
+> `routes/v1/{vaccines,growth,medication}.ts`, `services/vaccines.ts`,
+> `lib/medication.ts` **silindi**. Eklenenler: mobil `modules/trackers/`,
+> `core/notifications/legacyCleanup.ts`, `core/auth/accountDeletion.ts`,
+> `components/DeleteAccountSheet.tsx`; backend `routes/v1/trackers.ts`,
+> `lib/trackers.ts`, `lib/accountDeletion.ts`, `services/accountDeletion.ts`,
+> göçler `030`–`033`.
 
 `PermissionGate`, kullanıcının o bebekteki yetkisine göre çocuk bileşeni gizler veya
 devre dışı bırakır. Bu yalnızca arayüz kolaylığıdır — **gerçek sınır sunucudadır** (§5.5).
@@ -4073,7 +4150,7 @@ npm run dev                # 0.0.0.0:4000 — dışarıya Apache üzerinden aç�
 ```
 
 Node doğrudan `http://localhost:4000` ile de yanıt verir; uygulamanın ve panelin
-kullandığı adres ise sanal konaktır: `http://bebektakip.test`.
+kullandığı adres ise sanal konaktır: `http://bebiqa.test`.
 
 `npm run migrate` uygulanan dosyaları `schema_migrations` tablosuna yazar; ikinci
 çalıştırmada yalnızca yeni dosyaları uygular.
@@ -4092,13 +4169,31 @@ Doğrulama: phpMyAdmin → `bebektakip` → 20 tablo + 1 view listelenmeli.
 > cihazda çözülebilmesi de gerekmiyor — eskiden gerekiyordu ve müzik çaların
 > sessizce başarısız olmasının nedeni buydu.
 
-Yerel kurulumda backend `bebektakip.test` **isme dayalı** sanal konağı üzerinden
+**Canlı ortam adresleri.** Tek bir alan adı var: **`https://bebiqa.app`**. API,
+yönetim paneli, yayınlanan sayfalar ve yüklenen dosyalar aynı konaktan servis
+edilir; ayrı bir `api.` alt alan adı yoktur.
+
+| Ne | Adres |
+|----|-------|
+| API | `https://bebiqa.app/api/v1` |
+| Yönetim paneli | `https://bebiqa.app/admin` |
+| Yayınlanan sayfalar | `https://bebiqa.app/<slug>` (ör. `/gizlilik-politikasi`) |
+| Yüklenen dosyalar | `https://bebiqa.app/uploads/...` |
+| AdMob doğrulaması | `https://bebiqa.app/app-ads.txt` |
+
+Değer iki yerde tanımlıdır ve **ikisi aynı olmalı**: sunucuda `.env` →
+`PUBLIC_BASE_URL`, mobilde yayın derlemesinin `EXPO_PUBLIC_API_URL`'i
+(`eas.json` → `build.<profil>.env`, yerel imzalı derlemede
+`scripts/build-release.sh` → `PROD_API_URL`). Yerel karşılığı aşağıdaki
+`bebiqa.test` konağıdır.
+
+Yerel kurulumda backend `bebiqa.test` **isme dayalı** sanal konağı üzerinden
 yayınlanır;
 Apache tüm yolu `127.0.0.1:4000`'deki Node'a proxy'ler:
 
 ```apache
 <VirtualHost *:80>
-  ServerName bebektakip.test
+  ServerName bebiqa.test
   DocumentRoot "${INSTALL_DIR}/www/bebektakip/webroot"   # yalnızca bilgi sayfası
   ProxyPreserveHost On
   ProxyPass        /__down !
@@ -4109,14 +4204,14 @@ Apache tüm yolu `127.0.0.1:4000`'deki Node'a proxy'ler:
 
 1. Geliştirme makinesinin `hosts` dosyasına (`C:\Windows\System32\drivers\etc\hosts`):
    ```
-   127.0.0.1 bebektakip.test www.bebektakip.test
+   127.0.0.1 bebiqa.test www.bebiqa.test
    ```
 2. `.env` içinde `HOST=0.0.0.0` olmalı (varsayılan) — Apache ve emülatör aynı
    Node sürecine ulaşır.
-3. Doğrulama: `curl http://bebektakip.test/api/v1/health` →
+3. Doğrulama: `curl http://bebiqa.test/api/v1/health` →
    `{"success":true,"data":{"status":"ok","api":"v1"}}`
 
-**Emülatör / cihazdan erişim.** `bebektakip.test` yalnızca host makinenin `hosts`
+**Emülatör / cihazdan erişim.** `bebiqa.test` yalnızca host makinenin `hosts`
 dosyasında tanımlı; emülatör ve fiziksel cihaz bu adı **çözemez**. Ayrıca sanal konak
 isme dayalı olduğu için IP'ye yapılan çıplak istek varsayılan konağa düşer ve `404`
 döner. Bu yüzden istemci IP'ye bağlanır, konak adını `Host` başlığıyla taşır
@@ -4145,11 +4240,11 @@ olarak görünür. En sık yapılan hata bu.
 
 | Ortam | `EXPO_PUBLIC_API_URL` | `EXPO_PUBLIC_API_HOST_HEADER` |
 |-------|----------------------|-------------------------------|
-| Android emülatör | `http://10.0.2.2` | `bebektakip.test` |
-| Fiziksel Android | `http://192.168.1.35` | `bebektakip.test` |
-| iOS simülatör / web | `http://bebektakip.test` | — (host DNS'i kullanılır) |
+| Android emülatör | `http://10.0.2.2` | `bebiqa.test` |
+| Fiziksel Android | `http://192.168.1.35` | `bebiqa.test` |
+| iOS simülatör / web | `http://bebiqa.test` | — (host DNS'i kullanılır) |
 
-`EXPO_PUBLIC_API_CANONICAL_URL=http://bebektakip.test` her iki kurulumda da
+`EXPO_PUBLIC_API_CANONICAL_URL=http://bebiqa.test` her iki kurulumda da
 yazılmalı: sunucu yükleme adreslerini o önekle döndürüyor (§8.6). **Yanlış
 olması artık ölümcül değil** — müzik ucu göreli yol döndürüyor ve `assets.ts`
 tanınmayan origin'lerden gelen `/uploads/` adreslerini de taşıyor (§22.5.1).
@@ -4328,7 +4423,7 @@ PUT /api/v1/sleep/12   {"note": "..."}
 → sleep_type 'night' iken 'nap' oldu, wake_count 3 iken 0 oldu
 ```
 
-Aynı kusur `babies.gender`, `diapers.has_rash/cream_applied` ve
+Aynı kusur `babies.gender`, `diapers.has_rash/cream_applied` (1.0.1'de kaldırıldı) ve
 `reminders.schedule_mode` alanlarında da vardı. Düzeltme: varsayılanı olan her
 alan, güncelleme şemasında varsayılansız `optional()` ile ezilir. Her modülün
 test takımında bir **gerileme kontrolü** vardır.
@@ -4471,11 +4566,13 @@ görünürdü. Doğrulama ve çakışma kuralları §10.6'dadır.
 
 Ek gıda kayıtları `feedings` tablosunda `feed_type='solid'` ile tutulur.
 Eklenen alanlar: `food_category`, `reaction`, `is_three_day_rule`.
+`reaction` 1.0.1'den beri yalnızca ebeveyn gözlemi: `loved · neutral · disliked`
+(Sevdi / Nötr / Sevmedi). `allergic` değeri, alerji kartı ve alerji listesi ucu
+göç 030 ile kaldırıldı; eski `allergic` satırları `neutral` yapıldı.
 
 | Metod | Yol | Gerekli |
 |-------|-----|---------|
 | GET/POST | `/babies/{id}/feedings` | viewer / editor |
-| GET | `/babies/{id}/solid/allergies` | viewer — `?include=allergic\|disliked` |
 | PUT/DELETE | `/feedings/{id}` | editor¹ |
 
 **Birim ayrımı.** `amount_unit` artık `ml · cl · spoon · gram · bowl · piece`
@@ -4490,13 +4587,6 @@ içerir ve karışım **reddedilir**:
 doluyor; eskiden `ELSE amount` olduğu için **2 kaşık mama 2 ml süt** sayılıyor
 ve rapordaki süt toplamını bozuyordu.
 
-```jsonc
-// GET /babies/3/solid/allergies
-{ "foods": [
-  { "food_name": "Yumurta", "food_category": "protein", "reaction": "allergic",
-    "occurrence_count": 2, "last_seen_at": "2026-11-02T12:00:00.000Z", "last_note": "Döküntü" }
-]}
-```
 
 ### 22.3 Modül 5 — Uyku Takibi (`sleep`)
 
@@ -4539,10 +4629,10 @@ değiştiğinde `duration_sec` ve `status` değerlerini yeniden türetir.
 
 ### 22.4 Modül 6 — Bez Değişimi (`diaper`)
 
-`rash_status` (`none·mild·severe`) eklendi. Eski `has_rash` boolean'ı
-**türetilmiş** hâle geldi: `rash_status` tek doğruluk kaynağıdır, yazma
-sırasında ikisi birlikte güncellenir. Sütun düşürülmedi — eski istemciler hâlâ
-okuyor olabilir.
+Yalnızca temel rutin: tür (`cis · kaka · karisik · kuru`), kıvam, renk, miktar,
+not. 1.0.0'daki `rash_status`, `has_rash` ve `cream_applied` 1.0.1'de göç 030
+ile **düşürüldü**; özet ucundaki `cream_applied_count` ve `worst_rash_status`
+de kalktı.
 
 | Metod | Yol | Gerekli |
 |-------|-----|---------|
@@ -4553,12 +4643,11 @@ okuyor olabilir.
 ```jsonc
 // GET /babies/3/diapers/daily-summary?date=2026-11-02
 { "date": "2026-11-02", "total_count": 6, "wet_count": 4, "dirty_count": 3,
-  "dry_count": 0, "cream_applied_count": 2, "worst_rash_status": "mild" }
+  "dry_count": 0 }
 ```
 
 `karisik` (çiş+kaka) hem `wet_count` hem `dirty_count` içinde sayılır; bu yüzden
-ikisinin toplamı `total_count`'tan büyük olabilir. `worst_rash_status` gün
-içindeki **en kötü** durumu söyler — ortalama almak pişiği gizlerdi.
+ikisinin toplamı `total_count`'tan büyük olabilir.
 
 ### 22.5 Modül 7 — Ninni & Müzik (`music`)
 
@@ -4584,11 +4673,11 @@ Uç iki alan döndürür ve **`audio_path` asıl olanıdır**:
 | Alan | Örnek | Kullanım |
 |------|-------|----------|
 | `audio_path` | `/uploads/music/1793…mp3` | Göreli yol; istemci kendi origin'ine ekler |
-| `audio_url` | `http://bebektakip.test/uploads/music/1793…mp3` | Mutlak; yalnızca geriye dönük uyumluluk |
+| `audio_url` | `http://bebiqa.test/uploads/music/1793…mp3` | Mutlak; yalnızca geriye dönük uyumluluk |
 
 Önceden yalnızca mutlak adres dönüyordu ve çalmanın koşulu, cihazın
 `PUBLIC_BASE_URL` konağını **çözebilmesiydi**. Yerel kurulumda bu konak
-`bebektakip.test`: ne Android emülatörü ne fiziksel telefon bu adı
+`bebiqa.test`: ne Android emülatörü ne fiziksel telefon bu adı
 çözebiliyor, indirme DNS aşamasında düşüyor ve çalar sessizce hiç
 başlamıyordu — "Android'de müzik çalmıyor" arızasının kökü buydu. Hata
 görünmüyordu çünkü ekran `status.error` alanını hiç okumuyordu.
@@ -5077,7 +5166,7 @@ Sıralama `FIELD(status,'in_progress','pending','completed','cancelled')` sonra
 #### Tarif neden JSON sütunda
 
 `instruction_details` bir JSON sütunudur. Alanlar görev tipine göre **tamamen**
-değişiyor (mamada ölçek ve su, süt vermede stok kimliği, ilaçta doz); her biri
+değişiyor (mamada ölçek ve su, süt vermede stok kimliği); her biri
 ayrı sütun olsaydı tablonun çoğu her satırda NULL kalırdı. Doğrulama tipe göre
 uygulama katmanında yapılır ve **bilinmeyen alanlar elenir** — istemci ne
 gönderirse göndersin sütuna yalnızca tanımlı alanlar yazılır.
@@ -5087,7 +5176,11 @@ Tipe göre şemalar:
 - `formula_prep` → `formula_amount_ml` (zorunlu), `formula_scoops`,
   `hot_water_ml`, `cold_water_ml`, `special_notes`
 - `breast_milk_feed` → `pumping_stash_id`, `formula_amount_ml`, `special_notes`
-- `medicine` / `care` / `custom` → `dose`, `special_notes`
+- `care` / `custom` → `special_notes` (sunucu şeması eski `dose` alanını hâlâ
+  kabul ediyor; mobil göndermiyor)
+
+1.0.1'de `medicine` ve `vaccine` türleri kaldırıldı (göç 030; eski satırlar
+`custom`). Kalan türler: `formula_prep`, `breast_milk_feed`, `care`, `custom`.
 
 #### Dört doğrulama kuralı
 
@@ -5186,9 +5279,6 @@ Mobil taraf:
 - **"Düzenle" yalnızca görevi açana** çıkar (`task.creator.user_id`); atanan
   kişinin işi görevi yapmak, kapsamını değiştirmek değil. Kısıt arayüzün
   kararı, sunucunun değil.
-- **Aşı görevi dışarıda**: o, randevunun kopyasıdır
-  (`vaccines.assigned_task_id`) ve saatini görev ekranından değiştirmek
-  görevi randevudan ayırırdı. Aşı Takibi ekranından düzenlenir.
 - Form **tek yerde** tanımlı, iki yerde çizilir: yeni görev listenin altında,
   düzenleme listenin **üstünde**. Düzenleme de altta açılsaydı uzun bir
   listede ekranın dışında kalır, düğme hiçbir şey yapmamış gibi görünürdü.
@@ -5205,214 +5295,285 @@ Mobil taraf:
 
 Uçtan uca takım: `scratchpad/tasks_e2e.sh` — 32 doğrulama.
 
-### 22.12 Modül 14 — Aşı Takibi (`vaccines`)
+### 22.12 Modül 14 — Takip Sistemi (`trackers`) (1.0.1)
 
-Şartname: `modules_doc/asilar.md`. Göç: `migrations/015_vaccines.sql`.
+> 1.0.0'da bu numarada **Aşı Takibi (`vaccines`)** vardı; 1.0.1'de göç 030
+> ile tamamen kaldırıldı (§0.1). Aynı ihtiyacı olan ebeveyn bunu kendi
+> adlandırdığı bir takip sistemiyle kurabilir — ama uygulama bunu
+> **önermez** ve örneklemez.
 
-Bebek oluşturulduğu anda T.C. Sağlık Bakanlığı Çocukluk Dönemi Aşı Takvimi
-doğum tarihine göre hesaplanıp yazılır; ebeveynin ilk gün yapacağı iş 20 aşı
-tarihini elle girmek olmamalı.
+Analiz: `modules_doc/yayinhatasi.md` §6.5 (aşağıdaki kararlar orayı geçersiz
+kılar). Göçler: `031_trackers.sql`, `032_tracker_icon_library.sql`,
+`034_tracker_repeat_reminder.sql`, `035_tracker_fields_entries.sql`. Backend:
+`src/routes/v1/trackers.ts` (uçlar), `src/lib/trackers.ts` (saf kurallar,
+`trackers.test.ts`). Mobil: `src/modules/trackers/`.
 
-> **Tıbbi uyarı.** Tohum verisi bilgilendirme amaçlıdır, hekim yerine geçmez.
-> Hiçbir doz otomatik "yapıldı" sayılmaz; hepsi *planlanan* olarak başlar ve
-> ebeveyn hekimiyle doğrulayıp işaretler.
+**Kavram.** İçi boş, genel amaçlı bir tarihli kontrol listesi / takvim.
+Ebeveyn bir sistem kurar ve adını verir ("Kreş hazırlığı"), içine tarihli
+öğeler yazar ("İlk gün çantası", 15 Ocak), günü gelince bildirim alır,
+öğeyi **Yapıldı** ya da **Atlandı** işaretler. Ayrıca kendi **veri
+alanlarını** tanımlayıp (tarih & saat, metin, çoktan seçmeli, çoklu seçim,
+sayı) takip ederken bu alanlarla **veri kaydı** girer — aşağıda "Veri
+alanları ve veri kayıtları".
 
-| Metod | Yol | Gerekli |
-|-------|-----|---------|
-| GET | `/babies/{id}/vaccines` | viewer |
-| POST | `/babies/{id}/vaccines` | editor |
-| GET | `/vaccines/library` | auth |
-| GET | `/vaccines/{vaccineId}` | viewer (üyelik) |
-| POST | `/vaccines/{vaccineId}/schedule` | editor |
-| PATCH | `/vaccines/{vaccineId}/complete` | editor |
-| PATCH | `/vaccines/{vaccineId}/status` | editor |
-| PUT | `/vaccines/{vaccineId}` | editor |
-| DELETE | `/vaccines/{vaccineId}` | editor |
+#### Ürün kuralı — şablonsuz ve sağlıksız (kalıcı)
 
-#### İki tablo, iki sorumluluk
+- Hazır ad, şablon, öneri, kütüphane, doğum tarihine göre "ay" hesaplı takvim
+  **yoktur** ve eklenmez. Şemada da yok: "tanım" tablosu bulunmaz; her ad ve
+  başlık kullanıcı içeriğidir.
+- Tıbbi alan (doz, doktor, yer, yan etki) yoktur. Sabit alanlar konu ne
+  olursa olsun aynıdır: ad, renk, ikon, not, hatırlatma; öğede başlık,
+  tarih, isteğe bağlı saat, not, hatırlatma.
+- **Veri alanları kullanıcı tanımlıdır** (göç 035): uygulama hazır alan,
+  alan şablonu, örnek etiket ya da birim **önermez**. Yer tutucular yalnızca
+  "Alan adı", "Birim (isteğe bağlı)", "Seçenek 1". Kullanıcının ne yazdığı
+  kullanıcı içeriğidir; uygulama metinlerinde, mağaza görsellerinde ve
+  örneklerde sağlık çağrışımlı alan adı (ölçüm, doz…) gösterilmez.
+- Yer tutucu ve örneklerde yalnızca nötr ifadeler: "Ör. Diş çıkarma, Kreş
+  hazırlığı", "Ör. İlk adım". Mağaza metni ve ekran görüntüleri için de
+  aynı kural (`modules_doc/yayina-cikis-android.md` §7).
+- Sağlık ikonları **iki yerde** engellenir — bkz. aşağıda "İkon seçici".
 
-`vaccine_definitions` **sistem kütüphanesi**: ad, kategori
-(`mandatory` / `optional` / `custom`), `target_month`, `dose_number`,
-`description`. Bebeğe bağlı değil — *"2. ayın sonunda DaBT-İPA-Hib 1. doz"*
-bilgisi her bebekte aynıdır. Her bebeğin satırına kopyalansaydı takvim
-güncellendiğinde hiçbir yeri düzeltmek mümkün olmazdı.
+#### Veri modeli
 
-`baby_vaccines` **bebeğin takvimi**: `planned_date`, `planned_time`,
-`location`, `assigned_task_id`, `completed_date`, `doctor_name`,
-`side_effects`, `notification_offsets`, `device_alarm_ids`,
-`enable_device_alarm`.
+```sql
+trackers (
+  id, sync_uuid CHAR(36) UNIQUE, baby_id → babies ON DELETE CASCADE,
+  name            VARCHAR(60)  NOT NULL,      -- kullanıcının yazdığı ad
+  color           VARCHAR(16)  NULL,          -- palet anahtarı (aşağıda)
+  icon            VARCHAR(64)  NULL,          -- MDI ikon adı (032 ile 32 → 64)
+  note            VARCHAR(500) NULL,
+  default_offsets JSON         NULL,          -- "kaç dk önce", ör. [0, 1440]
+  repeat_reminder JSON         NULL,          -- 034: tekrarlayan hatırlatma (aşağıda)
+  sort_order      SMALLINT     NOT NULL DEFAULT 0,
+  created_by → users, updated_by → users ON DELETE SET NULL,
+  created_at, updated_at, deleted_at          -- yumuşak silme
+  KEY ix_tracker_baby (baby_id, deleted_at, sort_order)
+)
 
-Tanımların insan okunur bir `code` alanı var (`hepb_1`, `dabt_r`, `rota_2`…).
-Tohum verisi her göçte yeniden uygulanabilsin diye (`ON DUPLICATE KEY`) bir
-kararlı benzersiz alan gerekiyordu; ad kullanmak riskliydi — `DaBT-İPA-Hib`
-yazımı değişirse aynı aşı ikinci kez eklenirdi.
+tracker_items (
+  id, sync_uuid CHAR(36) UNIQUE,
+  tracker_id → trackers ON DELETE CASCADE,
+  baby_id    → babies   ON DELETE CASCADE,    -- yetki ve "yaklaşanlar" kısayolu
+  title        VARCHAR(120) NOT NULL,          -- serbest metin
+  planned_date DATE NOT NULL, planned_time TIME NULL,   -- yerel duvar saati, UTC'ye çevrilmez
+  status       ENUM('pending','done','skipped') NOT NULL DEFAULT 'pending',
+  done_at DATETIME(3) NULL, done_by → users ON DELETE SET NULL,
+  note VARCHAR(500) NULL,
+  notification_offsets JSON NULL,              -- NULL = trackers.default_offsets
+  created_by, updated_by, created_at, updated_at, deleted_at
+  KEY ix_item_tracker_date (tracker_id, planned_date, planned_time),
+  KEY ix_item_baby_status  (baby_id, status, planned_date)
+)
+```
 
-Tohum: **20 zorunlu** (0 · 1 · 2 · 4 · 6 · 12 · 18 · 24 · 48 · 72 · 156. ay)
-ve **10 opsiyonel** (Rotavirüs ×3, Meningokok B ×3, Meningokok ACWY, Grip,
-Suçiçeği 2. doz, HPV) tanım. Opsiyoneller **otomatik planlanmaz**: hepsini
-hazır listelemek "bunlar da zorunlu" izlenimi verirdi.
+- `modules` satırı: `('trackers', 'Takip Sistemi', 'Kendi takvimini ve
+  kontrol listeni oluştur', 'trackers', 0, 1, 14)` — panelden aç/kapa.
+- `activity_log.entity` ENUM'una `tracker` eklendi; her yazma işlemi
+  denetim izine düşer.
+- **"Geciken" ve "sıradaki" saklanmaz**, okurken hesaplanır
+  (`lib/trackers.ts` → `isOverdue`, `summarizePending`). Saatli öğe saati
+  geçince, saatsiz öğe gün **bitince** gecikmiş sayılır. "Şimdi"
+  `tz_offset_min = 180` ile yerel düzleme taşınır.
+- 031'deki `archived_at`, `assigned_user_id`, `tz_offset_min` (§6.5
+  taslağı) **yoktur**: arşiv ve sorumlu üye v1'e alınmadı.
+- Renk anahtarları (sunucu ve mobil `theme.trackerPalette` ile aynı):
+  `blue, yellow, lavender, mint, pink, peach, sage, lilac`.
+- Sınırlar (aşılırsa **400** `VALIDATION_ERROR`, Türkçe mesaj): bebek başına
+  30 sistem, sistem başına 300 öğe, istek başına 50 öğe. Alan hataları 422.
+- Bebek verilerini sıfırlama (`RESET_STEPS`, §22.7.1) ve hesap silme (§24)
+  `trackers`, `tracker_items` ve `tracker_entries` tablolarını temizler.
 
-#### Durum türetilir, saklanmaz
+#### Veri alanları ve veri kayıtları (göç 035)
 
-ENUM beş değer taşır (`pending`, `upcoming`, `completed`, `delayed`,
-`skipped`) ama sütuna yalnızca üçü yazılır: kullanıcının kararı. **"Yaklaşıyor"
-ve "gecikti" ekranda hesaplanır** (`modules/vaccines/vaccineFormat.ts`).
+```sql
+trackers.fields JSON NULL      -- alan tanımları; NULL/[] = veri alanı yok
+tracker_entries (
+  id, sync_uuid CHAR(36) UNIQUE,
+  tracker_id → trackers ON DELETE CASCADE, baby_id → babies ON DELETE CASCADE,
+  recorded_at  DATETIME(3) NOT NULL,   -- kaydın anı (UTC), varsayılan: girildiği an
+  field_values JSON        NOT NULL,   -- { <alan anahtarı>: değer }
+  note VARCHAR(500) NULL,
+  created_by → users, updated_by → users ON DELETE SET NULL,
+  created_at, updated_at, deleted_at
+  KEY (tracker_id, deleted_at, recorded_at), KEY (baby_id)
+)
+```
 
-Sunucuda hesaplanması için her gece çalışan bir iş gerekirdi ve iş çalışmadığı
-gün ekran yanlış gösterirdi. Üstelik "bugün" cihazın saat diliminde anlamlı,
-sunucunun UTC'sinde değil: 23:30'da bakan bir ebeveyn sunucuya göre "yarın"da
-olurdu. ENUM gene de tam tutuldu — şartname bu değerleri sayıyor ve ileride
-gerçekten saklanmak istenirse şema değişmesin.
+Alan tanımı: `{ key, type, label, options?, unit? }`.
 
-#### Randevu saati ayrı sütun
+| `type` | Ekranda | Değer (`field_values`) | Ek |
+|---|---|---|---|
+| `datetime` | Tarih & Saat | `'YYYY-AA-GGTSS:DD'` — yerel duvar saati, UTC'ye çevrilmez | — |
+| `text` | Metin | dizge, ≤ 1000 | — |
+| `single` | Çoktan Seçmeli (tek seçim) | seçeneklerden biri | `options` 2–30, benzersiz (büyük/küçük harf duyarsız), her biri ≤ 60 |
+| `multi` | Çoklu Seçim | seçeneklerin alt kümesi, tanım sırasıyla | `options` aynı kural |
+| `number` | Sayı | sayı (`12,5` ve `12.5` kabul edilir) | `unit` ≤ 16, isteğe bağlı |
 
-`planned_date` bir **gün**, `planned_time` isteğe bağlı bir **saat**. Tek bir
-DATETIME kullanılsaydı saati bilinmeyen her aşıya uydurma bir saat (00:00)
-yazmak ve onu gerçek bir randevudan ayırt edememek gerekirdi. Alarmlar
-istemcide gün + saat birleşiminden kurulur; saat yoksa **09:00** varsayılır
-(sağlık ocağı açılışı) — 00:00 varsayımı uyarıyı bir gün önce çalardı.
+- `key` istemcide üretilir (`f` + 6 karakter, `^[a-z0-9_-]{1,24}$`), sistem
+  içinde benzersiz; ad 1–60; sistem başına en fazla **20 alan**. Türün
+  gerektirmediği bilgi (metinde seçenek, seçmelide birim) sunucuda atılır.
+- Kayıt değerleri **güncel** tanıma göre doğrulanır
+  (`normalizeEntryValues`): tanımda olmayan anahtar atılır, boş değer
+  saklanmaz, hata `values.<anahtar>` ile ve mesaj alan adıyla başlar
+  ("Değer: geçerli bir sayı olmalı"). En az bir dolu alan ya da not gerekir.
+- **Alan kaldırılırsa** o alana girilmiş değerler satırda kalır ama
+  istemcide gösterilmez (form kayıtlı bir alanı silerken uyarır). Seçenek
+  metni değer olarak saklanır; seçeneği yeniden adlandırmak eski kayıtları
+  güncellemez.
+- Sınır: sistem başına 5000 kayıt (400), liste ucu en fazla 500 döndürür.
+- Sistem silinince kayıtları da yumuşak silinir; hesap silmede
+  `tracker_entries.created_by` satırları gider (`USER_CONTENT_DELETES`),
+  `updated_by` NULL olur.
 
-#### Bildirim penceresi: 7 gün / 2 gün / 1 gün
+#### API (`/api/v1`, zarf `{ success, data }`)
 
-Varsayılan `notification_offsets` = `[10080, 2880, 1440]` dakika. Görev ve
-hatırlatıcının dakikalık penceresi (`[30,15,5,0]`) burada işe yaramaz: randevu
-haftalar öncesinden planlanıyor ve ebeveynin izin/iş ayarlaması için erken
-uyarıya ihtiyacı var. "15 dakika kaldı" uyarısı o noktada hiçbir şeyi
-değiştirmez.
+| Metod | Yol | Yetki | Gövde → yanıt |
+|---|---|---|---|
+| GET | `/babies/{id}/trackers` | viewer | → `{ trackers: Tracker[] }` (`sort_order`, `created_at`) |
+| POST | `/babies/{id}/trackers` | editor | `{ sync_uuid?, name, color?, icon?, note?, default_offsets?, repeat_reminder?, fields?, items?: ItemInput[] }` → **201** `{ tracker, items }`; tek işlem |
+| PATCH | `/trackers/{id}` | editor | name, color, icon, note, default_offsets, repeat_reminder, fields, sort_order'dan herhangi biri → `{ tracker }` |
+| DELETE | `/trackers/{id}` | editor | → `{ deleted: true }` (sistem, öğeleri ve veri kayıtları yumuşak silinir) |
+| GET | `/trackers/{id}/entries` | viewer | `?limit=200` (1–500) → `{ entries: TrackerEntry[] }`, en yeni üstte |
+| POST | `/trackers/{id}/entries` | editor | `{ sync_uuid?, recorded_at?, values, note? }` → **201** `{ entry }`; `sync_uuid` ile idempotent |
+| PATCH | `/tracker-entries/{id}` | editor | recorded_at, values, note → `{ entry }` |
+| DELETE | `/tracker-entries/{id}` | editor | → `{ deleted: true }` |
+| GET | `/trackers/{id}/items` | viewer | → `{ tracker, items }` (`planned_date`, `planned_time`; saatsiz önce) |
+| POST | `/trackers/{id}/items` | editor | `ItemInput` **ya da** `{ items: ItemInput[] }` → 201 `{ items }` |
+| PATCH | `/tracker-items/{id}` | editor | title, planned_date, planned_time, note, notification_offsets → `{ item }` |
+| DELETE | `/tracker-items/{id}` | editor | → `{ deleted: true }` |
+| POST | `/tracker-items/{id}/complete` | editor | `{ done_at? }` → `{ item }` |
+| POST | `/tracker-items/{id}/skip` · `/reopen` | editor | → `{ item }` (`reopen`: `pending`, `done_at` NULL) |
+| GET | `/babies/{id}/tracker-items/upcoming` | viewer | `?days=60` (1–366) → `{ items: (TrackerItem & { tracker_name, tracker_default_offsets })[] }`; bekleyen, `bugün-1 … bugün+days` |
 
-Bu yüzden `lib/alarms.ts` içindeki ofset tavanı **parametre** oldu
-(`offsetsSchemaUpTo(maxMin)`): görev/hatırlatıcı 1440'ta kalır, aşı 40320'ye
-(dört hafta) çıkar. Tek bir sabit kullanılsaydı ya aşıda doğrulama patlardı ya
-da görevde "üç hafta önce uyar" gibi anlamsız bir değer sessizce kabul
-edilirdi.
+```ts
+Tracker = { id, sync_uuid, baby_id, name, color, icon, note, default_offsets, repeat_reminder,
+            fields: TrackerField[], sort_order,
+            total_count, done_count, overdue_count,
+            next_item: { id, title, planned_date, planned_time } | null,   // en erken bekleyen
+            created_at, updated_at }
+TrackerItem = { id, sync_uuid, tracker_id, baby_id, title,
+                planned_date: 'YYYY-MM-DD', planned_time: 'HH:MM' | null,
+                status, done_at, done_by, note, notification_offsets, created_at, updated_at }
+ItemInput = { sync_uuid?, title, planned_date, planned_time?, note?, notification_offsets? }
+TrackerField = { key, type: 'datetime'|'text'|'single'|'multi'|'number', label, options?, unit? }
+TrackerEntry = { id, sync_uuid, tracker_id, baby_id, recorded_at, values: { [key]: string|number|string[] },
+                 note, created_by, created_at, updated_at }
+```
 
-#### Görev atama — ayrı kayıt, gömülü alan değil
+- Yetki `tasks.ts` deseniyle aynı: liste/oluşturma `requireBaby`, tekil uçlar
+  kayıttan bebeğe JOIN ile doğrulanır (istemcinin bebek kimliğine
+  güvenilmez); üye değilse **404** (varlık sızdırılmaz), görüntüleyici
+  yazamaz.
+- **İdempotent:** aynı `sync_uuid` ile ikinci `POST /trackers` mevcut sistemi
+  döndürür; başka bebeğe ait ya da silinmiş kimlik **409**. Öğelerde
+  `sync_uuid`'si zaten bu sistemde olanlar atlanır, başka sistemdeyse 409;
+  aynı istekte iki kez geçen `sync_uuid` 422. Sınır yalnızca gerçekten yeni
+  satırlarla sayılır.
+- Doğrulama: `isValidDay` (2026-02-30 reddedilir, yıl 1900–2200), saat
+  `SS:DD`, ad 1–60, başlık 1–120, not ≤ 500, ofsetler 30 güne kadar
+  (`offsetsSchemaUpTo(TRACKER_MAX_OFFSET_MIN)`).
+- Takip olayları **aile bildirim kutusuna yazılmaz** (`notifications.type`
+  ENUM'unda `tracker` yok) ve **Günlük Akış'a düşmez** (`v_timeline`'da kol
+  yok). Analizdeki bu iki madde v1'e alınmadı.
 
-`POST /vaccines/{id}/schedule` gövdesinde `assign_task: true` gelirse `tasks`
-tablosuna `task_type = 'vaccine'` bir satır açılır (başlık:
-*"Aşı: KKK (1. doz)"*) ve kimliği `baby_vaccines.assigned_task_id`'ye yazılır.
-Görev tipi ENUM'u bu göçte genişletildi.
+#### İkon seçici ve sağlık ikonu yasağı
 
-Atamayı aşı satırına gömmek (`assigned_user_id` sütunu) daha az iş gibi
-duruyordu ama kişiye atanmış bir işin **durumu**, **kim bitirdi** bilgisi ve
-**kendi bildirimleri** var — hepsi görevler modülünde (§22.11) zaten çözülmüş.
-İkinci bir atama mekanizması, iki yerde iki farklı "kime atandı" mantığı
-demekti.
+İkon, Material Design Icons kütüphanesinden (~7400 ikon, `Icon.tsx` ile aynı
+set) **serbest arama** ile seçilir; saklanan değer kütüphanedeki ad
+(`teddy-bear`, `book-open-page-variant-outline`). 031'in sekiz kısa anahtarı
+(`star`, `flag`, `heart`, `calendar`, `book`, `sparkle`, `smile`, `home`)
+geçerli kalır, istemci okurken kütüphane adına çevirir
+(`LEGACY_TRACKER_ICONS`); bilinmeyen/engelli ad varsayılana (`star-outline`)
+düşer.
 
-Yaşam döngüsü tek yönden yürür — **aşı asıl kayıt, görev ona bağlı**:
+- Arama (`iconCatalog.ts` → `searchGlyphs`): boş sorguda nötr bir başlangıç
+  seçkisi (`SUGGESTED_GLYPHS`); yazınca Türkçe takma adlar (`TR_ICON_ALIASES`,
+  aksansız anahtar: "kalp" → `heart`, "oyuncak" → `toy…`) ve İngilizce ad
+  parçası aranır.
+- **Yasak listesi iki yerde, birebir aynı:** mobil
+  `src/modules/trackers/iconCatalog.ts` → `BLOCKED_ICON_WORDS` +
+  `isAllowedGlyph`; backend `src/lib/trackers.ts` → `BLOCKED_ICON_WORDS` +
+  `isAllowedIcon`. Eşleşme **tire ile ayrılmış kelime** bazında
+  (`pill-multiple`, `hospital-box-outline` yakalanır; `spill`, `pillar`
+  yakalanmaz); çok parçalı girdiler (`heart-pulse`, `test-tube`) ad başı/
+  parçası olarak aranır. Biçim: `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤ 64.
+- Mobil engelli ikonu hiç göstermez; sunucu API'den gelen engelli adı 422
+  ("Geçersiz ikon") ile reddeder. **Birini değiştiren ötekini de değiştirir**
+  (AGENTS.md). Testler: `scripts/tests/tracker-icons.test.mjs`,
+  backend `trackers.test.ts`.
 
-| Aşıda olan | Göreve yapılan |
-|------------|----------------|
-| Randevu güncellendi, atama sürüyor | Var olan görev güncellenir (yeni görev **açılmaz**) |
-| Atama kaldırıldı (`assign_task: false`) | Görev `cancelled`; **silinmez** |
-| Aşı `completed` | Görev `completed` + `completed_by` |
-| Aşı `skipped` | Görev `cancelled` |
-| Aşı `pending`'e geri alındı | Görev `pending`, tamamlama bilgileri temizlenir |
-| Aşı silindi | Görev `cancelled` |
+#### Mobil mimari
 
-Her randevu değişikliğinde yeni görev açmak, bakıcının listesinde aynı aşı için
-üç kayıt bırakırdı. Atama kaldırıldığında silmek yerine iptal etmek de
-bilinçli: bakıcı listesinde *"Aşı: KKK"* gördükten sonra kaydın sessizce yok
-olması işin yapılıp yapılmadığını belirsiz bırakırdı.
+| Dosya | Görev |
+|---|---|
+| `TrackerSection.tsx` | Ana ekranda **Hızlı İşlemler ile Günlük Akış arasındaki** bölüm. Başlıktaki + kurulum penceresini açar; her sistem Hızlı İşlemler kutularıyla aynı kare (4 sütun) — ilerleme "3/8", geciken varsa kırmızı nokta. Basılı tutunca **Aç / Düzenle / Sil** (yalnızca düzenleyebilen). Odak her geldiğinde tazelenir |
+| `TrackerFormSheet.tsx` | Kurulum/düzenleme alt sayfası: ad, renk, ikon, tekrarlayan hatırlatma, öğe hatırlatması, (yalnızca kurulumda) **takvim satırları** ve **veri alanları** — tek istekle sistem + öğeler + alan tanımları. Kaydet `withSaveFeedback()` ile (reklam tetiği orada) |
+| `TrackerFieldsEditor.tsx` | Veri alanı düzenleyicisi: "+ Veri alanı ekle" beş türü gösterir (Tarih & Saat, Metin, Çoktan Seçmeli, Çoklu Seçim, Sayı); alan adı, sayıda birim, seçmelide seçenek listesi; sıralama ve kaldırma (kayıtlı alanda uyarı) |
+| `TrackerEntrySheet.tsx` | Veri girişi/düzenleme: kayıt zamanı (`MomentField`) + her alan için uygun giriş (metin kutusu, ondalık klavyeli sayı, tarih+saat seçici, tek/çoklu seçim çipleri) + not. `withSaveFeedback` |
+| `trackerFields.ts` | Veri alanlarının React'siz saf mantığı: tür listesi, anahtar üretimi, taslak temizleme/doğrulama, değer dönüşümü ve gösterimi (`scripts/tests/tracker-fields.test.mjs`) |
+| `TrackerItemSheet.tsx` | Tek öğe ekleme/düzenleme (`withSaveFeedback`) |
+| `TrackerDetailScreen.tsx` | Rota `trackerDetail` (`RootNavigator.tsx`, modül açıksa kayıtlı). İlerleme, **Veriler** bölümü ("+ Veri gir", en yeni 5 kayıt + "Tümünü göster", dokununca Düzenle/Sil), **Geciken / Yaklaşan / Tamamlanan-Atlanan** grupları, öğe eylemleri (Yapıldı, Atla, Geri al, Düzenle, Sil). "Yapıldı" `await` edildikten sonra `showAdAfterAction('complete')`. Kayıt ucu yoksa (eski sunucu) boş liste. Görüntüleyicide salt okunur |
+| `trackerUi.tsx` | Ortak parçalar: palet, renk/ikon/hatırlatma seçicileri, eylem sayfası, hata metni |
+| `trackerFormat.ts` | React'siz saf mantık: tarih etiketleri, gruplama, gecikme, ofsetler, taslak doğrulama (`scripts/tests/tracker-format.test.mjs`) |
+| `iconCatalog.ts` | İkon süzme/arama/geriye uyumluluk (yukarıda) |
+| `useTrackerStore.ts` | Ana ekran ve detayın paylaştığı liste; her yazmadan sonra `afterWrite` listeyi tazeler ve bildirimleri yeniden planlar |
 
-#### Doğum tarihi düzeltilince plan kayar
+- Katalogda `homeSection: true` — **ızgarada kutusu yok**, `moduleScreens.ts`'e
+  bağlı değil. Modül panelden kapatılınca bölüm çizilmez, detay rotası
+  kaydedilmez, `upcoming` çekilmez (bildirimler iptal olur).
+- **Çevrimiçi çalışır** (görevler ve hatırlatıcılar gibi): SQLite önbelleği
+  ve yazma kuyruğu yok, yazma doğrudan sunucuya gider. (Analizdeki çevrimdışı
+  kuyruk v1'e alınmadı.)
+- Servis: `trackerService` (`src/core/api/modules.ts`).
 
-`PUT /babies/{id}` ile `birth_date` değişirse `reschedulePending()` tüm zorunlu
-aşıları yeniden hesaplar. Yanlış tarihle kaydedilmiş bir bebeğin 20 aşı
-tarihini elle değiştirmesini istemek özelliği kullanılmaz kılardı.
+#### Bildirimler
 
-**Yalnızca dokunulmamış satırlar kayar:** `status = 'pending'`, `location`
-NULL, `planned_time` NULL ve `assigned_task_id` NULL olanlar. Ebeveyn bir aşı
-için gün/saat/yer ayarladıysa o artık onun kararıdır; doğum tarihi düzeltmesi
-randevuyu kaydırmamalı.
-
-#### Diğer tasarım kararları
-
-- **`uq_bv_definition (baby_id, vaccine_definition_id)`** — aynı tanım iki kez
-  planlanmaz, böylece otomatik kurulum `INSERT IGNORE` ile yeniden
-  çalıştırılabilir (göçteki geriye dönük dolum ile aynı satırları hedefliyor).
-  Özel aşıda tanım NULL olduğu için kısıt devreye girmez — MySQL'de NULL
-  değerler UNIQUE'i tetiklemez. İstenen de bu: *"Grip aşısı"* her yıl yeniden
-  girilir.
-- **Kategori süzgecinde `custom` ayrıca sorulur.** Özel aşının tanım satırı
-  olmadığı için `d.category` NULL'dur ve `IN (…)` NULL ile hiç eşleşmez;
-  `bv.vaccine_definition_id IS NULL` koşulu eklenmeseydi "Diğer / Manuel"
-  sekmesi her zaman boş görünürdü.
-- **Tanım silinirse kayıt kalır** (`ON DELETE SET NULL`): yapılmış bir aşının
-  kaydı kütüphane temizliğiyle kaybolmamalı. Ad `custom_vaccine_name`'den
-  okunur, kategori `custom`'a düşer.
-- **Ulusal takvimdeki aşının adı kilitli.** `PUT` ile
-  `custom_vaccine_name` göndermek 422 döner; sessizce yok saymak, kullanıcının
-  değişikliğin uygulandığını sanmasına yol açardı.
-- **`side_effects` beyaz listeye alınır** (`fever`, `swelling`, `redness`,
-  `irritability`, `note`). İstemci ne gönderirse göndersin JSON sütununa
-  yalnızca bunlar yazılır; aksi hâlde sütun hiç okunmayan alanlarla şişer ve
-  ekranın ne beklediği belirsizleşirdi.
-- **Geriye dönük dolum geçmiş dozları da planlar** ve bunlar "gecikti"
-  görünür. Bu "hiç yapılmamış" demek değil, "uygulamaya girilmemiş" demek;
-  ebeveyn tek dokunuşla işaretleyebiliyor. Geçmişi hiç göstermemek, aşı
-  kartını uygulamaya taşıma imkanını tamamen kapatırdı.
-
-#### Mobil taraf
-
-- `src/modules/vaccines/vaccineFormat.ts` — React'siz saf sunum mantığı:
-  `effectiveStatus()` (planlanan tarih + bugün → `upcoming` / `delayed`),
-  `statusLabel()`, `daysUntil()`, `whenLabel()`, `ageLabel()` (ay →
-  *"2. ayın sonu"* / *"4 yaş"*), `vaccineInstant()` (gün + saat → alarm anı),
-  `groupByMonth()`. Düz Node ile koşulabildiği için
-  `scratchpad/vaccine_format_test.mjs` bunu doğruluyor.
-- `VaccinesScreen.tsx` — üç sekme (**Ulusal Aşı Takvimi · Özel Aşılar ·
-  Diğer / Manuel**), aya göre gruplanmış kartlar, durum rozeti, randevu/görev
-  atama formu ve manuel aşı ekleme formu.
-- `vaccineAlarms.ts` — `onVaccineSaved()` / `onVaccineClosed()`:
-  `taskAlarms.ts` kalıbının aşı karşılığı. Yerel bildirim (`vaccines` kanalı)
-  + cihaz takvimi etkinliği birlikte kurulur.
-- Aşı bildirimi **kendi Android kanalında** (`vaccines`): kanal, kullanıcının
-  ses/öncelik ayarı yaptığı birimdir ve oluşturulduktan sonra önemi uygulama
-  tarafından değiştirilemez. Görevlerle aynı kanalı paylaşsaydı "görevleri
-  sustur ama aşıyı duy" ayarı mümkün olmazdı.
-
-#### Bildirim ufku — emülatörde çıkan bütçe sorunu
-
-Aşı takvimi 13 yıla uzanıyor ve her doz üç uyarı istiyor. İlk sürümde ufuk
-yoktu: tek bir bebek **39** bildirim kuruyordu (emülatörde ölçüldü) ve
-`MAX_SCHEDULED` bütçesinin (56) neredeyse tamamını yiyip hatırlatıcılarla
-görevleri dışarı itiyordu. Oysa 2039'daki Td rapelinin uyarısını bugün kurmanın
-hiçbir faydası yok — iOS zaten bekleyen bildirimleri 64'te kesiyor.
-
-`VACCINE_HORIZON_DAYS = 120` eklendi: bu pencerenin ötesine düşen uyarılar
-planlanmıyor. 120 gün takvimdeki en seyrek aralığı (2–6 ay) kapsıyor, yani her
-zaman en az bir sonraki doz planda. Uygulama her ön plana gelişte yeniden
-eşitlendiği için uzaktakiler zamanı gelince ekleniyor. Ölçüm 39 → **9**.
-
-Atlanan uyarılar `trimmed` sayılmaz: kırpılmış değil, henüz sırası gelmemiş
-alarmlardır. Hatırlatıcılar ekranındaki durum kartı artık görev ve aşı
-uyarılarını ayrı sayıyor; yoksa "cihazda 39 bildirim var ama listede hiç
-hatırlatıcı görmüyorum" gibi açıklanamaz bir fark kalıyordu.
-
-#### Emülatörde bulunan hata: tamamlama başka aşının yerini yazıyordu
-
-Tamamlama paneli `location` alanını da gönderiyordu ve değeri **randevu
-formunun** durumundan (`place`) okuyordu. O durum son açılan karta ait olduğu
-için, Hepatit B'ye girilen sağlık merkezi BCG tamamlandığında onun kaydına
-yazıldı. Panelde yer alanı hiç yok; alan artık gönderilmiyor ve sunucu
-`COALESCE` ile var olanı koruyor.
-
-Uçtan uca takım: `scratchpad/vaccines_e2e.sh` — 67 doğrulama.
-Saf mantık: `scratchpad/vaccine_format_test.mjs` — 60 doğrulama.
-Emülatörde elle doğrulandı: otomatik takvim (20 doz, aya göre gruplanmış),
-durum rozetleri, randevu + görev atama, görevin `tasks` listesinde
-belirmesi, tamamlama ve yan etki kaydı, kütüphaneden ve elle aşı ekleme,
-cihaz takvimine yazılan etkinlikler (`device_alarm_ids` dolu), bildirim
-sayacı.
+- `useNotificationStore` planlama turunda modül açıksa
+  `trackerService.upcoming(babyId, 60)` çeker; `scheduler.ts` öğeleri
+  tarihli genel yoldan (`alarmSlots`, görevlerle aynı) yerel bildirime çevirir.
+- Kanal **`trackers_v2`**, adı "Takip hatırlatmaları", HIGH, **kendi sesi
+  `bildirim7.mp3`** (`ALERTS.tracker`, uygulama açıkken 3 tekrar). İlk
+  sürümdeki `trackers_v1` hatırlatıcı sesini (`bildirim2`) paylaşıyordu;
+  Android kanal sesi sonradan değiştirilemediği için kimlik arttı ve
+  `legacyCleanup.ts` eski kanalı siler. `data.kind = 'tracker'`
+  (`OUR_KINDS` — iptal/yeniden planlama yalnızca kendi türlerimize dokunur).
+  Emülatörde doğrulandı (2026-12-11): DATE/DAILY tetikleyici tam zamanında
+  (`exactAllowReason=permission`) çaldı, sistem ses çaldı, bildirim
+  heads-up gösterildi.
+- Başlık `${tracker_name} · ${title}`, gövde **mutlak** tarih/saat (+ "1 gün
+  önce" gibi ofset etiketi). Emoji yok — başlık kullanıcı metni.
+- Saatsiz öğe **09:00**'da uyarır. Ofset seçenekleri: aynı gün (0), 1 gün
+  önce (1440), 2 gün önce (2880), 1 hafta önce (10080), 1 ay önce (43200 =
+  30 gün); varsayılan `[0, 1440]`. Sunucu tavanı `TRACKER_MAX_OFFSET_MIN`
+  = 43200 (hatırlatıcıların 28 günlük `MAX_OFFSET_MIN_LONG`'undan ayrı). Öğe kendi
+  listesini vermezse sistemin varsayılanını devralır; boş dizi "hatırlatma
+  yok".
+- Sessiz saat uygulanmaz (tarihi kullanıcı seçti, tek seferlik). Bütçe
+  diğer tarihli alarmlarla ortak havuz.
+- **Tekrarlayan hatırlatma** (göç `034`, `trackers.repeat_reminder`):
+  öğelerden bağımsız, sisteme bağlı düzenli uyarı. Biçim
+  `{ freq: 'daily', time }` · `{ freq: 'weekly', time, weekday }` (0 = Pazar)
+  · `{ freq: 'monthly', time, day }` (**1–28**; 29–31 her ayda yok);
+  `null` = yok. Doğrulama sunucuda `repeatReminderSchema`, istemcide
+  `sanitizeRepeat`. `useNotificationStore` ayrıca `trackerService.list`
+  çeker; `scheduler.ts` kuralı DAILY/WEEKLY/MONTHLY tetikleyiciye çevirir
+  (Expo'da haftanın günü 1 = Pazar → `weekday + 1`). Tekrar eden tetikleyici
+  ufuktan ve tarihli bütçeden muaf; sessiz saat uygulanmaz. Gövde nötr:
+  "Takip sistemine göz atma zamanı · Her hafta Pazartesi 09:00",
+  `data = { kind: 'tracker', trackerId, repeat: true }`.
+- Yalnızca `pending` öğeler planlanır; tamamlama, silme, tarih değişikliği
+  `afterWrite` ile yeniden planlamayı tetikler.
 
 ### 22.13 Bildirim Merkezi (`notifications`)
 
 Şartname: `modules_doc/bildirimler.md`. Göç: `migrations/016_notifications.sql`.
 
 Sağ üst köşedeki zil, okunmamış rozeti ve dokununca ilgili ekrana götüren
-liste. Aileden **başkasının** yaptığı işi haber verir: *"Baba Mehmet aşı
-randevusu girdi"*, *"Sana görev atandı"*.
+liste. Aileden **başkasının** yaptığı işi haber verir: *"Baba Mehmet bir
+hatırlatıcı kurdu"*, *"Sana görev atandı"*. Türler (1.0.1, göç 030):
+`task · reminder · routine · family`; `vaccine` türü kaldırıldı, Takip Sistemi
+bu kutuya yazmaz (§22.12).
 
 > **Dosya adı aynı, şartname değişti.** `modules_doc/bildirimler.md` önceden
 > çoklu zamanlı cihaz bildirimi + takvim alarmını tanımlıyordu; onun karşılığı
@@ -5473,7 +5634,7 @@ varsa yeni satır açılmaz: var olanın gövdesi ve zamanı güncellenir,
 Birleşmiş satırda `target_id` düşürülür: hangi tekil kayda gidileceği belirsiz,
 hedef ekran (akış) korunur.
 
-Aşı, görev, hatırlatıcı ve aile bildirimlerinde birleştirme **yapılmaz**:
+Görev, hatırlatıcı ve aile bildirimlerinde birleştirme **yapılmaz**:
 onlar seyrek ve her biri ayrı bir karar; ikisini tek satırda toplamak bilgiyi
 yok ederdi.
 
@@ -5485,14 +5646,12 @@ yok ederdi.
 | Görev oluşturuldu, **atanmış** | `task` | Yalnızca atanan |
 | Görev oluşturuldu, **atanmamış** | `task` | Tüm üyeler — aileden isteyen üstleniyor, haberi olmayan üstlenemez |
 | Görev tamamlandı | `task` | Yalnızca görevi açan |
-| Aşı randevusu girildi | `vaccine` | Tüm üyeler; göreve atanan kişi **bunun yerine** `task` metnini alır |
-| Aşı yapıldı | `vaccine` | Tüm üyeler |
 | Hatırlatıcı kuruldu | `reminder` | Tüm üyeler |
 | Davet kabul edildi | `family` | Mevcut üyeler |
 | Yetki değiştirildi | `family` | Yalnızca etkilenen kişi |
 
-Aşı randevusunda atanan kişi genel satırdan `excludeUserIds` ile çıkarılır;
-yoksa tek olay ona iki satır olurdu. Yetki değişikliği yalnızca etkilenene
+(1.0.0'da "aşı randevusu girildi / yapıldı" satırları da vardı; 1.0.1'de
+kaldırıldı.) Yetki değişikliği yalnızca etkilenene
 gider: onun için uygulamanın ne yapabileceği değişiyor ve bunu fark etmeden
 "Kaydet"e basıp hata alması kötü bir karşılaşma olurdu.
 
@@ -5516,10 +5675,10 @@ olur.
 
 #### `target_screen` modül anahtarıdır
 
-Şartname `VaccineDetail` / `TaskDetail` gibi adlar öneriyor; bu uygulamada
+Şartname `TaskDetail` gibi ekran adları öneriyor; bu uygulamada
 kayıt başına detay ekranı **yok** ve navigasyon ağacı modül anahtarlarından
 runtime'da üretiliyor (§9). Ulaşılamayan bir ekran adı saklamak, bildirime
-dokunulduğunda hiçbir şey olmaması demekti. Saklanan değerler: `vaccines`,
+dokunulduğunda hiçbir şey olmaması demekti. Saklanan değerler:
 `tasks`, `reminders`, `timeline`, `family`, `babies`.
 
 #### Modül kataloğuna eklenmez
@@ -5607,12 +5766,10 @@ Kullanım yerleri:
 | Olay | Kime | Not |
 |---|---|---|
 | Aile daveti oluşturuldu | Davet edilen adrese | Kod, yakınlık, yetki ve geçerlilik süresi |
-| Aşı randevusu girildi | Aktör dışındaki üyelere | **Yalnızca yer girildiğinde** |
 | Dönem özeti istendi | İsteyene (ya da `to_family` ile aileye) | PDF ekiyle |
 
-Aşı e-postası yalnızca bir **yer** girildiğinde gönderilir: yersiz bir randevu
-henüz taslak sayılıyor ve her tarih denemesinde aileye e-posta yağdırmak
-bildirimden beter olurdu.
+1.0.0'daki aşı randevusu e-postası 1.0.1'de kaldırıldı. 1.0.1'de eklenen iki
+hesap silme postası (`accountDeletedMail`, `babyRemovedByOwnerMail`): §24.
 
 #### PDF'te yazı tipi gömmek zorunlu
 
@@ -5674,8 +5831,8 @@ silinmesi). Bu turda eklenenler:
 
 #### Multipart'ta tür çevrimi neden ayrı bir katman
 
-Multipart'ta her alan dizgedir: `birth_weight_g` `"2450"`, `is_premature`
-`"true"` gelir. Oluşturma şeması ise `z.number().int()` ve `z.boolean()`
+Multipart'ta her alan dizgedir: `birth_weight_g` `"2450"`, (1.0.1'e kadar)
+`is_premature` `"true"` gelir. Oluşturma şeması ise `z.number().int()` ve `z.boolean()`
 bekliyor.
 
 Şemayı `coerce`'e çevirmek **JSON yolunu da gevşetirdi**:
@@ -5705,8 +5862,8 @@ silinir (`dropPhotoFile`).
 #### 3. Hatırlatıcılar: `event` kategorisi ve esnek zamanlama
 
 Kategori ENUM'u şartnamedeki kümeye genişletildi:
-`feeding`, `sleep`, `diaper`, `medicine`, `vaccine`, `doctor`, `event`,
-`custom` — artı var olan `breastfeeding` ve `pumping`. O ikisi **korundu**: o
+`feeding`, `sleep`, `diaper`, `event`, `custom` (1.0.0'daki `medicine`,
+`vaccine`, `doctor` 1.0.1'de göç 030 ile kaldırıldı; eski satırlar `custom`) — artı var olan `breastfeeding` ve `pumping`. O ikisi **korundu**: o
 modüllerin hatırlatıcıları zaten kullanımda ve listeden düşürülmeleri kayıtlı
 satırları doğrulamadan geçemez hâle getirirdi.
 
@@ -5772,236 +5929,21 @@ göndermez), `scripts/pdf-probe.ts` (örnek PDF üretir),
 `scripts/mail-probe.ts` (tam boru hattını gönderenin **kendi** adresine
 göndererek dener).
 
-### 22.15 Modül 15 — Gelişim Takibi (`growth`)
+### 22.15 Modül 15 — Gelişim Takibi (`growth`) — **1.0.1'de kaldırıldı**
 
-Göç: `migrations/019_growth.sql`. Kilo, boy ve baş çevresinin zaman içindeki
-seyri. Diğer kayıt modüllerinden iki yapısal farkı var.
+Kilo/boy/baş çevresi ölçümleri (`growth_measurements`, göç 019, uçlar
+`/babies/{id}/growth*`, `/growth/{id}`, mobil `src/modules/growth/`) Google
+Play sağlık politikası nedeniyle 1.0.1'de göç 030 ile **tamamen silindi**
+(§0.1). Eski sözleşme git geçmişinde; yeniden eklenmez.
 
-| Metod | Yol | Gerekli |
-|-------|-----|---------|
-| GET | `/babies/{id}/growth` | viewer |
-| GET | `/babies/{id}/growth/summary` | viewer |
-| POST | `/babies/{id}/growth` | editor |
-| GET | `/growth/{id}` | viewer (üyelik) |
-| PUT | `/growth/{id}` | editor |
-| DELETE | `/growth/{id}` | editor |
+### 22.16 Modül 16 — İlaç Takibi (`medication`) — **1.0.1'de kaldırıldı**
 
-Liste süzgeçleri: `from`, `to` (ikisi de dahil, `YYYY-AA-GG`), `limit`.
-
-#### Ölçüm bir GÜN olayıdır, bir an değil
-
-`measured_on` **DATE** ve tabloda `tz_offset_min` **yok**. Terazi okuması
-saate göre değişmez; "5 Kasım'da 6,2 kg" cümlesinin saatle işi yoktur. Saat
-dilimi sorusu ancak "bu an hangi güne düşüyor" diye sorulduğunda doğar, burada
-gün zaten istemciden takvim günü olarak geliyor. Bunun yan faydası, grafiğin
-x ekseninin saat dilimi kaymasından etkilenmemesi.
-
-#### Bir güne bir ölçüm
-
-`UNIQUE KEY uq_growth_day (baby_id, measured_on)` ve POST **ekleme değil
-üzerine yazma** yapıyor (`ON DUPLICATE KEY UPDATE`). Aynı günü iki kez girmek
-grafikte aynı x'te iki nokta demek ve "hangisi doğru" sorusunu cevapsız
-bırakmak olurdu.
-
-Yumuşak silinmiş satır da tekil anahtarı tutmaya devam ettiği için POST,
-`deleted_at = NULL` ile satırı **diriltiyor**. Olmasaydı silinmiş bir gün bir
-daha hiç girilemezdi (uçtan uca takımda doğrulanıyor).
-
-Mobil tarafta bunun karşılığı: ayrı bir "düzenle" kipi yok. Geçmişten bir
-satıra dokunmak o günü forma yüklüyor, kaydetmek o günü güncelliyor.
-
-#### Üç ölçü, en az biri
-
-Evde çoğu zaman yalnızca tartı var; boy ve baş çevresi doktor kontrolüne
-kalıyor. Bu yüzden üç sütun da NULL olabilir ama **hepsi birden olamaz** —
-üçü de boş bir satır yalnızca bir tarih demek, grafikte boşluk ve listede
-anlamsız bir satır üretirdi. Kural uygulama katmanında; tek sütunluk bir
-`CHECK` kısmi ölçümü de yasaklardı.
-
-Sınırlar birim hatası (kilogram yerine gram, metre yerine santim) içindir,
-tıbbi doğruluk denetimi değil: kilo 500–30000 **gram** (tam sayı), boy
-20–130 cm, baş çevresi 15–65 cm. Aynı sınırlar istemcide de var
-(`growthFormat.ts` → `parseMeasure`) ki hangi alanın sorunlu olduğu ağ turu
-beklemeden görünsün.
-
-#### Özet ucu — seri **ölçü başına** hesaplanır
-
-`GET /growth/summary` her ölçü için ayrı bir seri döndürüyor: `latest`,
-`previous`, `birth` (bebek profilinden), `change`, `since_birth`, `per_day`
-ve `count`.
-
-Kritik nokta: seri satır başına değil **ölçü başına** kuruluyor. Bir günde
-yalnızca tartıya çıkılmış olabilir ve o satırın boş boy alanı, bir önceki
-gerçek boy ölçümünü "önceki" olmaktan çıkarmamalı. Hesap üç ayrı sorgu yerine
-tek sorgu + JS ile yapılıyor; 0-3 yaş için satır sayısı (günde en fazla bir)
-bunu rahatça kaldırıyor.
-
-`per_day` iki ölçüm arasındaki hızdır ve asıl bilgi odur: "6,2 kg" tek başına
-bir şey söylemez, "günde 28 g alıyor" söyler.
-
-#### Yetki: editor başkasının ölçümünü de değiştirebilir
-
-Diğer kayıt modüllerinde kural "editor yalnızca kendi girdiğini değiştirir".
-Burada bilerek gevşetildi: bir besleme kaydı "ben şunu yaptım" demek, oysa
-ölçüm bebeğe ait **tek bir olgudur**. Aynı günü iki ebeveynin iki satırda
-tutması zaten engelli; düzeltmeyi yalnızca girene bırakmak, yanlış yazılmış
-bir kilonun eşi evde değilken düzeltilememesi demekti.
-
-`PUT` şemasında `measured_on` **yok**: günü değiştirmek başka bir güne taşımak
-demek ve tekil anahtarla çakışabilir. Yanlış güne girilen ölçüm silinip doğru
-güne yeniden girilir.
-
-#### Mobil taraf
-
-- `src/modules/growth/growthFormat.ts` — React'siz saf sunum mantığı:
-  `formatWeight()` (1000 gramın **altında gram** yazar; yenidoğanda 3250 g ile
-  3100 g arasındaki fark "3,2 / 3,1 kg" olarak yazılınca kayboluyordu),
-  `formatDelta()` (işaretli, gerçek eksi işaretiyle — bebek ilk haftalarda
-  kilo kaybedebilir), `formatPace()`, `chartBars()`, `parseMeasure()`.
-- `formatPace()` kiloda **günlük**, boy ve baş çevresinde **haftalık** yazar:
-  günde 0,03 cm hiçbir şey anlatmıyor.
-- `chartBars()` mini sütun grafiğini hazırlar. **Taban sıfır değil**, serinin
-  en küçük değeri (biraz aşağı çekilmiş): bebek 6,1 → 6,3 kg arasında
-  gezinirken sıfırdan başlayan bir eksen üç özdeş sütun çizer ve değişimi
-  tamamen gizler. Tek ölçüm varsa oran 1 döner; yarım sütun "yarı yolda" gibi
-  yanlış bir şey anlatırdı.
-- Grafik **bağımlılıksız**: projede `react-native-svg` yok, sütunlar düz
-  `View` ile yüzdelik yükseklikle çiziliyor. Bir grafik kütüphanesi eklemek
-  yeni bir native bağımlılık ve yeniden derleme demekti.
-- Giriş birimi **gram**, gösterim **kg**. Bebek profilindeki "Doğum kilosu
-  (gram)" alanıyla aynı birim; kilogram kabul edilseydi "6,2" ile "6200" aynı
-  kutuya girer ve hangisinin kastedildiği belirsiz kalırdı.
-- Ekranın üstü ölçümler değil **değişim kartlarıdır**: büyük sayı son ölçüm,
-  altında değişim, hız ve doğumdan beri fark. İlk ölçümde değişim satırı hiç
-  yazılmaz — "+0" yazmak ilk ölçümü bir değişim gibi gösterirdi.
-
-#### Kapsam dışı: persentil eğrileri
-
-DSÖ persentil eğrileri (3/15/50/85/97) bilinçli olarak **yapılmadı**. Eğri
-çizmek yaş+cinsiyet için LMS tablolarını pakete gömmeyi gerektiriyor ve
-eksik/yanlış bir tablo ebeveyne tıbbi bir yargı verdirir. Modül bunun yerine
-bebeğin **kendi eğrisini** gösteriyor: ne kadar sürede ne kadar değişti.
-
-Uçtan uca takım: 27 doğrulama (üzerine yazma, diriltme, ölçü başına seri,
-dört doğrulama kuralı).
-
----
-
-
-### 22.12.1 Eksik aşı hatırlatması (2026-11-21)
-
-`POST /babies/{id}/vaccines/remind-missing` — viewer yeter. Gövde yalnızca
-`tz_offset_min`; yanıt `{ notified, reason, missing }`.
-
-Planlanan günü geçmiş ve hâlâ `pending` olan aşılar varsa **bildirim
-merkezine** bir satır yazar (tip `vaccine`, hedef ekran `vaccines`).
-Koşullar: bebek 30 günden büyük **ya da** profil son 7 günde eklenmiş;
-tekrar koruması aynı kullanıcı + bebek için **24 saat**.
-
-`reason` değerleri: `created`, `recent` (24 saat içinde zaten yazılmış),
-`none` (girilmemiş aşı yok), `too_young`.
-
-Çağıran ana sayfadır (`HomeScreen`): oturum başına bebek başına bir kez,
-sessizce. "Bugün" cihazın saat diliminde anlamlı olduğu için karar
-istemcinin gönderdiği `tz_offset_min` ile veriliyor; her gece çalışan bir
-zamanlanmış iş, çalışmadığı gün hiçbir şey yapmazdı.
-
-Yeni yardımcı: `notifyUser()` (`src/services/notifications.ts`).
-`notifyFamily` bir OLAYI haber verir ve olayı yapanı listeden çıkarır;
-burada haber verilecek olay yok — sistem kullanıcıya kendi verisine bakıp
-söylüyor. Bu yüzden satır **tek kullanıcıya** yazılıyor ve `actor_user_id`
-NULL kalıyor. Tekrar koruması `dedupeHours` + **başlık** eşleşmesiyle; tabloya
-yalnızca bu özellik için sütun eklemek yerine çağıranın sabit tuttuğu metin
-anahtar olarak kullanılıyor.
-
-### 22.16 Modül 16 — İlaç Takibi (`medication`)
-
-Göç: `migrations/023_medication.sql`. Analiz ve tasarım kararları:
-`modules_doc/ilac-takibi.md`. İki tablo: **kür** (`medications`) biter,
-**doz** (`medication_doses`) kalır.
-
-| Metod | Yol | Gerekli |
-|-------|-----|---------|
-| GET | `/babies/{id}/medications` | viewer — `?status=active\|finished\|stopped\|all` |
-| GET | `/babies/{id}/medications/due` | viewer — bildirim planlayıcısının özeti |
-| POST | `/babies/{id}/medications` | editor |
-| GET/PUT/DELETE | `/medications/{id}` | viewer / editor / editor |
-| POST | `/medications/{id}/finish` | editor — `status: finished\|stopped` |
-| GET | `/babies/{id}/medication-doses` | viewer — `?medication_id=&from=&to=&limit=` |
-| POST | `/babies/{id}/medication-doses` | editor |
-| PUT/DELETE | `/medication-doses/{id}` | editor |
-
-#### Bu modülde **409 yoktur**
-
-Uyku ve emzirmede çakışan kayıt veriyi bozar (günlük toplam şişer) ve `409`
-ile reddedilir. Burada çakışma **gerçeğin kendisidir**: minimum aralıktan
-önce verilen doz, hatalı bir giriş değil, olmuş bir olaydır. Kaydı reddetmek
-ilacı geri almaz; yalnızca bir sonraki dozu hesaplayan tek veriyi yok eder.
-
-Bu yüzden `POST /medication-doses` erken dozu **kabul eder**, satıra
-`is_early = 1` yazar ve yanıtta `warnings: string[]` döndürür. Üç uyarı
-üretilebilir: minimum aralık ihlali, günlük doz sınırı, kür bitişinden sonra
-verilen doz. Mobil taraf bunları hata kutusunda değil, **ayrı sarı kutuda**
-gösterir ve altına "Kayıt yine de alındı" yazar.
-
-`422` yine var ama yalnızca değerin **kendi başına** geçersiz olduğu yerde:
-gelecek zaman (120 sn tolerans), 48 saatten eski doz, sıfır/negatif miktar,
-sabit saatli programda saat verilmemesi.
-
-#### Uygulama doz ÖNERMEZ
-
-`default_amount` ebeveynin bir kez yazdığı değerdir; sunucuda hiçbir yerde
-mg/kg hesabı yoktur ve `strength` ("120 mg/5 ml") serbest metindir,
-ayrıştırılmaz. Hesaplanan tek şey **zamandır** (`nextDueAt`). Gerekçe tıbbi
-tavsiye sınırı: doz öneren bir uygulama başka bir ürün kategorisidir.
-
-#### Program üç biçim
-
-| `schedule_type` | Sıradaki doz |
-|-----------------|--------------|
-| `as_needed` | hesaplanmaz (yalnızca `min_interval_hours` uyarısı) |
-| `interval` | son doz + `interval_hours`; hiç doz yoksa "şimdi" |
-| `fixed_times` | kullanıcının **yerel** gününde kalan ilk saat, yoksa yarının ilki |
-
-Hesap saf bir dosyada: `src/lib/medication.ts` (`nextDueAt`, `earlyWarning`,
-`dailyLimitWarning`, `assertDoseMoment`, `assertSchedule`, `localDay`), 27
-vitest testiyle (`medication.test.ts`). Sabit saatte yerel gün kaydırması
-(sunucu UTC, kullanıcı UTC+3) testlerde ayrıca kilitli — kaymanın en kolay
-girdiği yer orası.
-
-#### Kür silinse de dozlar kalır
-
-`medication_doses.medication_id` yabancı anahtarı `ON DELETE SET NULL`, ama
-silme zaten yumuşak. Her doz satırı ayrıca `name_snapshot` taşır: ilacın adı
-sonradan değişse de geçmiş satır o günkü adı gösterir. Kür tanımı olmadan da
-doz yazılabilir (`medication_id = NULL` + `name`) — en telaşlı anda dört
-alanlı bir form açtırmamak için.
-
-#### Günlük akış ve panel
-
-`v_timeline` görünümüne `kind = 'medication'` satırları eklendi: `subtype`
-ilacın biçimi, `note` ise "ad · doz (· atlandı)" özeti. Görünümdeki dizgi
-ifadeleri `COLLATE utf8mb4_unicode_ci` ile sabitlendi — sabitler bağlantının
-harmanlamasını alıyor ve UNION "Illegal mix of collations" diyordu.
-Yönetim panelinde **içerik gösterilmez**, yalnızca toplam doz sayısı
-(sağlık verisi, `ilac-takibi.md` §3j).
-
-#### Reklam gösterilmez
-
-`withSaveFeedback()` artık `adTrigger` olarak `null` kabul ediyor ve ilaç
-ekranı bunu kullanıyor: doz kaydının ardından ekranı kaplayan bir reklam,
-ilacı verirken telefona bakan ebeveyni en kötü anda dışarı atardı; sağlık
-bağlamında reklam göstermek mağaza politikası açısından da tartışmalı.
-Kaydetme onay penceresi çalışmaya devam eder.
-
-#### Mobil taraf
-
-`src/modules/medication/`: `MedicationScreen` (aktif kürler + tek dokunuşluk
-"Verildi", doz geçmişi, biten kürler), `DoseSheet` (Anlık / Geri tarihli
-sekmeleri — emzirme ve uykudaki düzenin aynısı), `MedicationFormSheet` (kür
-tanımı), `labels.ts` (etiketler ve metin biçimleri). Katalog anahtarı
-`medication`, varsayılanı **kapalı** (`default_on = 0`): her bebek ilaç
-kullanmıyor.
+Kür ve doz kayıtları (`medications`, `medication_doses`, göç 023, uçlar
+`/babies/{id}/medications*`, `/medication-doses*`, `/medications/{id}`,
+`src/lib/medication.ts`, mobil `src/modules/medication/`, `v_timeline`'daki
+`medication` kolu) 1.0.1'de göç 030 ile **tamamen silindi** (§0.1). Aynı
+şekilde 22.12'deki Aşı Takibi ve 22.12.1 "eksik aşı hatırlatması"
+(`POST /vaccines/remind-missing`) da kaldırıldı.
 
 ## 22.17 Yayın (Android) — nereye bakılır
 
@@ -6013,9 +5955,11 @@ Kodu ilgilendiren iki nokta burada kalsın:
 
 - **Sürüm tek kaynaktan.** `APP_VERSION` artık `app.json`'daki `version`
   alanından okunuyor (`expo-constants`); hesap panelindeki satır, cihaz
-  kaydı ve onay kaydı aynı numarayı taşıyor. `versionCode` ise EAS
-  tarafından otomatik artırılıyor (`eas.json` → `autoIncrement`,
-  `appVersionSource: "local"`).
+  kaydı ve onay kaydı aynı numarayı taşıyor. Derleme yerelde
+  (`npm run build:android`) yapıldığı için `versionCode` `app.json`'da
+  **elle** artırılır; `eas.json` → `autoIncrement` yalnızca EAS
+  derlemesinde geçerli. 1.0.1: `version` 1.0.1, `versionCode` 5, iOS
+  `buildNumber` 2.
 - **Yayın adresi derlemeden gelir.** `EXPO_PUBLIC_API_URL` yalnızca
   `eas.json` → `build.<profil>.env` içinde tanımlı; `.env.local`
   `.gitignore`'da olduğu için EAS derlemesine karışmıyor. Adres verilmezse
@@ -6178,7 +6122,7 @@ Beş tetikleyici türü var ve her biri panelde **ayrı** açılıp kapatılıyo
 | Tetik | Nereden | Panel varsayılanı |
 |-------|---------|-------------------|
 | `save` | `withSaveFeedback()` — **14 ekranın tamamı** | açık |
-| `complete` | `TasksScreen.complete()` (üç dal) + aşı "yapıldı" akışı | açık |
+| `complete` | `TasksScreen.complete()` (üç dal) + Takip Sistemi öğesi "Yapıldı" (`TrackerDetailScreen`) | açık |
 | `invite` | `FamilyScreen` davet oluşturma | açık |
 | `timer_start` | `SleepScreen.onStart()`, `BreastfeedingScreen.onStart()`, `PumpingScreen` "Sağmaya başla" | **açık** (2026-11-21) |
 | `baby_switch` | `BabiesScreen` — bebek değişimi, yeni bebek, paylaşım koduyla katılma | açık (025) |
@@ -6186,8 +6130,9 @@ Beş tetikleyici türü var ve her biri panelde **ayrı** açılıp kapatılıyo
 "Kaydet" ve "Değişiklikleri Kaydet" düğmelerinin tamamı zaten tek bir
 sarmalayıcıdan geçiyordu (`withSaveFeedback`), bu yüzden 14 ekran tek satırla
 kapsandı: `BottleScreen`, `DiaperScreen`, `SolidScreen`, `PumpingScreen`,
-`RemindersScreen`, `VaccinesScreen`, `TasksScreen`, `BabyForm`,
-`BabiesScreen`, `FamilyScreen`, `ProfileScreen`, `GrowthScreen`,
+`RemindersScreen`, `TasksScreen`, `BabyForm`, `BabiesScreen`, `FamilyScreen`,
+`ProfileScreen`, `TrackerFormSheet`, `TrackerItemSheet` (1.0.1; 1.0.0'daki
+`VaccinesScreen` ve `GrowthScreen` kaldırıldı),
 `BreastfeedingScreen` (özet kaydet), `SleepScreen` ("Uyandı").
 
 Tetik yalnızca **başarılı** kayıtta atılıyor ve `succeed()`ten **sonra**:
@@ -6429,3 +6374,131 @@ reklam kimliği toplandığı beyan edilmeli (§7.6, madde 7).
 Teşhis için `adDebugState()`: başlatıldı mı, hangi birim kimliği, yüklü mü,
 bu oturumda kaç gösterim, son gösterim zamanı, bekleyen zamanlayıcı var mı.
 Frekans sınırının gerçekten devrede olduğunu emülatörde görmenin tek yolu.
+
+---
+
+## 24. Hesap Silme (1.0.1)
+
+Google Play, hesap açtıran her uygulamadan **uygulama içinde** hesap ve veri
+silme yolu ile uygulamayı kurmadan ulaşılabilen bir **web adresi** ister.
+
+| Katman | Yer |
+|---|---|
+| Karar mantığı ve tablo envanteri (DB'ye dokunmaz, test edilir) | backend `src/lib/accountDeletion.ts` (+ `accountDeletion.test.ts`) |
+| Uygulama (işlem, dosyalar, posta) | backend `src/services/accountDeletion.ts` |
+| Uç | backend `src/routes/v1/auth.ts` → `DELETE /auth/me` |
+| Mobil istek + cihaz temizliği | `src/core/auth/accountDeletion.ts` → `deleteMyAccount()` |
+| Mobil pencere | `src/components/DeleteAccountSheet.tsx`; giriş **Ayarlar > Veriler > "Hesabımı sil"** ("Verileri sıfırla"nın altında) |
+| Web sayfası (Play formu) | `https://www.bebiqa.app/hesap-silme` — `pages` satırı, göç 033, `show_in_app = 0` |
+
+### 24.1 Sözleşme — `DELETE /api/v1/auth/me`
+
+```http
+DELETE /api/v1/auth/me
+Authorization: Bearer <access>
+{ "password": "…" }
+
+200 { "success": true, "data": {
+  "deleted": true,
+  "babies": { "deleted": 2, "left": 1 },
+  "records_deleted": { "feedings": 14, "tasks": 2 },   // başkalarının bebeklerinden
+  "members_notified": 1 } }
+```
+
+| Durum | Yanıt |
+|---|---|
+| Şifre yanlış | **422** `fields.password = "Şifre hatalı"` — 401 değil: istemci 401'i "oturum düştü" sayıp kullanıcıyı çıkışa atardı |
+| Hatalı deneme kilidi aktif | 403 "Çok fazla hatalı deneme…" |
+| Sistem yöneticisi (`is_admin = 1`) | 403 — panel yöneticisi uygulamadan kendini silemez (son yönetici panelsiz kalmasın) |
+| Hesap yok / zaten silinmiş | 401 |
+
+- `loginLimiter` + girişle **aynı** hatalı deneme sayacı (`failed_logins`,
+  `locked_until`): uç bir şifre deneme kapısına dönüşmez.
+- Tüm iş **tek veritabanı işlemi** (`tx`); dosya silme ve e-posta yalnızca
+  commit'ten **sonra** (geri alınamaz işler).
+
+### 24.2 Kapsam — ne silinir
+
+1. **Sahibi olunan her bebek** (`baby_members.permission = 'owner'`, pasif
+   sahiplik ve daha önce yumuşak silinmiş bebek dahil) — ailede başka üye
+   olsa bile — tüm kayıtlarıyla **kalıcı** silinir: önce `RESET_STEPS`
+   (bebek verilerini sıfırlama ile aynı açık sıra, `trackers`/`tracker_items`/
+   `tracker_entries` dahil), sonra `baby_invitations`, `app_settings`, `baby_members`,
+   `babies`; fotoğraf dosyası commit sonrası. **Devir yok**: diğer üyeler
+   erişimi kaybeder ve her birine "bebek sahibi tarafından kaldırıldı"
+   e-postası gider (`babyRemovedByOwnerMail`).
+2. **Sahibi olunmayan bebeklerde** kişinin **kendi girdiği** her kayıt
+   silinir ve üyeliği kalkar (`USER_CONTENT_DELETES`):
+
+| Tablo | Koşul |
+|---|---|
+| `breastfeeding_segments` → `breastfeeding_sessions` → `feedings` | `feedings.created_by` (emzirme, biberon, ek gıda, su) |
+| `sleep_records`, `diapers`, `pumping_sessions`, `music_play_log`, `quiet_hours`, `reminders` | `created_by` |
+| `notification_log` | `user_id` |
+| `tasks` | `creator_user_id` |
+| `tracker_entries`, `tracker_items`, `trackers` | `created_by` — kişinin kurduğu sistem gider, içine başkalarının eklediği öğeler ve veri kayıtları da (FK cascade) |
+| `music_playlists` (+ `playlist_tracks` cascade), `music_favorites`, `app_settings` | `user_id` |
+| `notifications` | `user_id` **veya** `actor_user_id` (başkalarının kutusundaki, bu kişinin eylemlerinden doğanlar) |
+| `baby_invitations` | `invited_by` (gönderdikleri) |
+| `baby_members` | `user_id` |
+| `refresh_tokens`, `password_resets`, `devices`, `manual_entitlements`, `user_entitlements` | `user_id` (tüm oturumlar düşer) |
+| `activity_log` | `user_id` (silmenin kendi satırı bundan sonra yazılır) |
+
+3. **Başkasının satırında ikincil referanslar NULL olur** (`USER_REFERENCE_NULLS`):
+   `tasks.assigned_user_id/completed_by`, `tracker_items.done_by/updated_by`,
+   `tracker_entries.updated_by`,
+   `trackers.updated_by`, kayıt tablolarının `updated_by`'ı, `babies.updated_by`,
+   `baby_members.invited_by`, `baby_invitations.accepted_by`,
+   `manual_entitlements.granted_by`, `music_tracks.uploaded_by`.
+   `babies.created_by` (NOT NULL) bu kişiyi gösteriyorsa şimdiki aktif sahibe
+   çevrilir.
+4. **Davetler:** bu e-postaya bekleyen davetler silinir; sonuçlanmış
+   davetlerdeki adres anonim adresle değiştirilir.
+5. **Denetim izi metinleri:** panelin bu kişi hakkında yazdığı satırlarda
+   (`member`, `admin`, `account`) e-posta ve ad metinden çıkarılır.
+
+### 24.3 Ne kalır ve neden
+
+Kullanıcı satırı **silinmez, anonimleştirilir** — üç tablo satırın kalmasını
+gerektiriyor (`KEEP_USER_ROW_REASONS`):
+
+| Kalan | Biçim | Gerekçe |
+|---|---|---|
+| `users` satırı | e-posta `deleted+<id>@deleted.bebiqa.invalid`, ad "Silinmiş kullanıcı", telefon/avatar NULL, şifre doğrulanamaz bir değer (`deleted$…`), `is_active = 0`, `deleted_at` dolu | FK'lar; asıl e-posta yeniden kayda açık kalır (`.invalid` RFC 2606, posta almaz) |
+| `user_consents` | satırlar kalır, **IP ve user agent NULL** | geçmişte verilen onayın kanıtı (FK CASCADE: kullanıcı silinseydi giderdi) |
+| `purchases` | olduğu gibi | muhasebe / mağaza kaydı |
+| `activity_log` | **tek satır**: "Hesap silindi (bebek: N silindi, M ayrıldı; K satır)", IP/cihaz NULL | silme işleminin kendi denetim kaydı |
+
+Avatar dosyası commit sonrası silinir; kullanıcıya "hesabın silindi" e-postası
+gider (`accountDeletedMail`; `MAIL_DRY_RUN` açıksa gitmez).
+
+### 24.4 Mobil akış
+
+- Pencere bilerek üç adımlı: **ne olacağını oku → şifreni yaz → son onay**
+  (`Alert`, "Evet, sil"). Sahibi olunan bebekler bellekteki depodan listelenir
+  ("aileyle paylaşılsa bile silinir"); aktif bir mağaza aboneliği varsa
+  iptalin mağazadan yapılması gerektiği hatırlatılır.
+- Başarıda `wipeDevice()`: tüm planlı ve gösterilmiş bildirimler iptal,
+  uygulamanın cihaz takvimi silinir, kullanıcıya bağlı önbellek satırı
+  (`entitlement:<id>`) silinir, bebek/gelen kutusu/onay/hak depoları
+  sıfırlanır; ardından `signOutLocally` ile giriş ekranına "Hesabın silindi."
+  bildirimiyle dönülür. Normal `logout` kullanılmaz: silinmiş hesabın token'ı
+  `POST /auth/logout`'ta 401 alır ve kullanıcı yanlışlıkla "Oturumun sona
+  erdi" görürdü.
+- Hata (yanlış şifre) durumunda yerel hiçbir şey silinmez; alan hatası
+  şifre kutusunun altında gösterilir.
+- **Reklam tetiği yok** — bu akış hiçbir koşulda reklam göstermez.
+- Ayrı dosyada (`accountDeletion.ts`, `useAuthStore` dışında): temizlik
+  `useEntitlementStore`'a dokunuyor, o da `useAuthStore`'u içe aktarıyor —
+  içeride olsaydı döngüsel import oluşurdu.
+
+### 24.5 Yeni tablo eklerken
+
+Kullanıcıya ya da bebeğe bağlı yeni bir tablo eklenirse:
+
+1. Bebeğe bağlıysa `RESET_STEPS`'e (`routes/v1/babies.ts`) eklenir — hem
+   "verileri sıfırla" hem hesap silme oradan geçer.
+2. Kişinin yazdığı satırlar için `USER_CONTENT_DELETES`'e, kişiyi ikincil
+   olarak anan NULL'lanabilir sütun için `USER_REFERENCE_NULLS`'a eklenir.
+3. Gizlilik politikası ve `hesap-silme` metni (`sozlesmeler.md`) ile Play
+   Veri güvenliği beyanı tutarlı kalmalı.

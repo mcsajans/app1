@@ -63,7 +63,7 @@ export const MODULE_CATALOG: ModuleMeta[] = [
   {
     key: 'diaper',
     title: 'Bez Değişimi',
-    description: 'Çiş / kaka, renk, kıvam, pişik ve krem takibi',
+    description: 'Çiş / kaka, renk ve kıvam kaydı',
     color: moduleTint.diaper,
     isCore: false, defaultOn: true, sortOrder: 5,
   },
@@ -119,33 +119,21 @@ export const MODULE_CATALOG: ModuleMeta[] = [
     isCore: false, defaultOn: false, sortOrder: 7,
     parent: 'feeding',
   },
-  {
-    key: 'vaccines',
-    title: 'Aşı Takibi',
-    description: 'Ulusal aşı takvimi, randevu ve hatırlatma',
-    color: moduleTint.vaccines,
-    isCore: false, defaultOn: true, sortOrder: 14,
-  },
-  {
-    key: 'growth',
-    title: 'Gelişim Takibi',
-    shortTitle: 'Gelişim',
-    description: 'Kilo, boy ve baş çevresi ölçümleri ve değişim grafiği',
-    color: moduleTint.growth,
-    isCore: false, defaultOn: true, sortOrder: 15,
-  },
   /*
-   * İlaç Takibi — `defaultOn: false`. Her bebek ilaç kullanmıyor; ızgarayı
-   * herkese kalabalıklaştırmanın anlamı yok (ek gıda ve sağma da böyle).
-   * Sunucudaki katalog satırı da aynı varsayılanla geliyor (migrations/023).
+   * Takip Sistemi — kullanıcının kendi kurduğu takvim/kontrol listeleri.
+   *
+   * Izgarada KUTUSU YOK (`homeSection`): giriş noktası ana ekrandaki kendi
+   * bölümü; her takip sistemi orada ayrı bir kare olarak listeleniyor.
+   * Katalogda durması yönetim panelindeki aç/kapa ayarı için — kapatıldığında
+   * ana ekrandaki bölüm tamamen gizlenir.
    */
   {
-    key: 'medication',
-    title: 'İlaç Takibi',
-    shortTitle: 'İlaç',
-    description: 'Kür ve doz takibi, sonraki doz hatırlatması',
-    color: moduleTint.medication,
-    isCore: false, defaultOn: false, sortOrder: 16,
+    key: 'trackers',
+    title: 'Takip Sistemi',
+    description: 'Kendi takvimini ve kontrol listeni oluştur',
+    color: moduleTint.trackers,
+    isCore: false, defaultOn: true, sortOrder: 14,
+    homeSection: true,
   },
 ];
 
@@ -191,7 +179,7 @@ export function activeModules(states: ModuleStates): ModuleMeta[] {
  * (bkz. `RootNavigator`).
  */
 export function topLevelModules(states: ModuleStates): ModuleMeta[] {
-  return activeModules(states).filter((m) => !m.parent);
+  return activeModules(states).filter((m) => !m.parent && !m.homeSection);
 }
 
 /** Bir üst modülün açık alt modülleri — sekme çubuğunu besler. */

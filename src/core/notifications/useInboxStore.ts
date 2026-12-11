@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { errorText } from '../api/client';
 import type { Id } from '../api/endpoints';
-import { inboxService, type AppNotification } from '../api/modules';
+import { NOTIFICATION_TYPES, inboxService, type AppNotification } from '../api/modules';
 import { playAlert, stopAlert } from './alertSound';
 
 /**
@@ -74,7 +74,13 @@ export const useInboxStore = create<State>((set, get) => ({
       const res = await inboxService.list({ limit: 50 });
       announce(res.unread_count);
       set({
-        items: res.notifications,
+        /*
+         * Bilinmeyen türler süzülür: kaldırılan modüllerin sunucuda
+         * silinmemiş kalıntısı listede türsüz ve anlamsız bir satır olarak
+         * görünmesin.
+         */
+        items: res.notifications.filter((n) =>
+          (NOTIFICATION_TYPES as readonly string[]).includes(n.type)),
         unreadCount: res.unread_count,
         error: null,
       });

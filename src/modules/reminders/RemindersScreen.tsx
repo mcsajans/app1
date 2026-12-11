@@ -26,8 +26,7 @@ import { withSaveFeedback } from '../../core/feedback/withSaveFeedback';
 
 const CATEGORY_LABELS: Record<string, string> = {
   feeding: 'Besleme', breastfeeding: 'Emzirme', sleep: 'Uyku',
-  diaper: 'Bez', pumping: 'Sağma', medicine: 'İlaç',
-  vaccine: 'Aşı', doctor: 'Doktor', event: 'Etkinlik', custom: 'Diğer',
+  diaper: 'Bez', pumping: 'Sağma', event: 'Etkinlik', custom: 'Diğer',
 };
 
 /**
@@ -35,14 +34,13 @@ const CATEGORY_LABELS: Record<string, string> = {
  *
  * Şartname etkinlik için emoji öneriyor (🎉 / 🎈); uygulamanın geri kalanı
  * vektör ikon setine geçtiği için `calendar-star` kullanılıyor
- * (`components/Icon.tsx` başındaki gerekçe). Chip'lerde ikon olması on
- * seçenekli listeyi gözle taranabilir kılıyor: etiketler kısa ve birbirine
+ * (`components/Icon.tsx` başındaki gerekçe). Chip'lerde ikon olması
+ * seçenek listesini gözle taranabilir kılıyor: etiketler kısa ve birbirine
  * benziyor.
  */
 const CATEGORY_ICONS = {
   feeding: 'bottle', breastfeeding: 'breastfeeding', sleep: 'sleep',
-  diaper: 'diaper', pumping: 'pumping', medicine: 'taskMedicine',
-  vaccine: 'vaccines', doctor: 'doctor', event: 'event', custom: 'note',
+  diaper: 'diaper', pumping: 'pumping', event: 'event', custom: 'note',
 } as const satisfies Record<ReminderCategory, IconName>;
 
 /** Tekrar kipi etiketleri. `weekly` formda sunulmuyor — gerekçe aşağıda. */
@@ -321,7 +319,7 @@ export default function RemindersScreen() {
       setTitle('');
       setDescription('');
       // Tekrar ayarları yerinde kalır: arka arkaya benzer hatırlatıcı kurmak
-      // olağan ("Pzt/Çar/Cum D vitamini", sonra aynı günlere demir şurubu").
+      // olağan ("Pzt/Çar/Cum yüzme", sonra aynı günlere masal saati).
       setOpen(false);
       reloadAndReschedule();
     } catch (err) {
@@ -492,7 +490,7 @@ export default function RemindersScreen() {
         style={s.input}
         value={title}
         onChangeText={setTitle}
-        placeholder={isEvent ? 'Doktor kontrolü' : 'Vitamin D'}
+        placeholder={isEvent ? 'Kreş tanışma günü' : 'Akşam banyosu'}
         placeholderTextColor={colors.textFaint}
         editable={!busy}
       />
@@ -514,7 +512,7 @@ export default function RemindersScreen() {
             style={[s.input, s.multiline]}
             value={description}
             onChangeText={setDescription}
-            placeholder="Yanına defter ve aşı kartını al."
+            placeholder="Yanına yedek kıyafet ve bez al."
             placeholderTextColor={colors.textFaint}
             editable={!busy}
             multiline
@@ -814,12 +812,11 @@ export default function RemindersScreen() {
               {[
                 report.repeating > 0 ? `${report.repeating} hatırlatıcı süresiz tekrar ediyor` : null,
                 /*
-                 * Görev ve aşı uyarıları da aynı bütçeden harcıyor; sayıları
+                 * Görev uyarıları da aynı bütçeden harcıyor; sayıları
                  * ayrı yazılmazsa "cihazda 14 bildirim var ama listede 2
                  * hatırlatıcı görüyorum" gibi açıklanamaz bir fark kalıyordu.
                  */
                 report.taskAlarms > 0 ? `${report.taskAlarms} görev uyarısı` : null,
-                report.vaccineAlarms > 0 ? `${report.vaccineAlarms} aşı uyarısı` : null,
                 report.postponed > 0 ? `${report.postponed} alarm sessiz saat sonuna ertelendi` : null,
                 report.silenced > 0 ? `${report.silenced} alarm sessize alındı` : null,
                 report.skipped > 0 ? `${report.skipped} alarm sessiz saate denk geldiği için atlandı` : null,

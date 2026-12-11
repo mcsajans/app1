@@ -101,7 +101,7 @@ export function activeAlert(): AlertKind | null {
  * sessizce yutulur.
  *
  * @param kind  Hangi olay — tekrar sayısı ve dosya `soundCatalog`'tan gelir.
- * @param times Tekrar sayısını geçersiz kılar (aşı gününde 4'e çıkmak gibi).
+ * @param times Tekrar sayısını geçersiz kılar (ör. 4'e çıkmak).
  */
 export function playAlert(kind: AlertKind, times?: number): void {
   const spec = ALERTS[kind];

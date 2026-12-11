@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Chips, RecordRow, StatTile, clockOf } from '../../components/records';
 import { type IconName } from '../../components/Icon';
@@ -11,7 +11,7 @@ import {
 import { ReadOnlyBanner, useCanEdit } from '../../components/permission';
 import { errorText } from '../../core/api/client';
 import {
-  DIAPER_TYPES, POOP_COLORS, POOP_TEXTURES, RASH_LEVELS,
+  DIAPER_TYPES, POOP_COLORS, POOP_TEXTURES,
   diaperService, iso, localDate, type DiaperRecord,
 } from '../../core/api/modules';
 import { useAsyncData } from '../../core/hooks/useAsyncData';
@@ -31,7 +31,6 @@ const COLOR_LABELS: Record<string, string> = {
 const TEXTURE_LABELS: Record<string, string> = {
   normal: 'Normal', yumusak: 'Yumuşak', sulu: 'Sulu', sert: 'Sert',
 };
-const RASH_LABELS: Record<string, string> = { none: 'Yok', mild: 'Hafif', severe: 'Şiddetli' };
 
 /** Kaka ayrıntıları yalnızca dışkı içeren türlerde anlamlıdır. */
 const hasPoop = (t: string) => t === 'kaka' || t === 'karisik';
@@ -47,8 +46,6 @@ export default function DiaperScreen() {
   const [type, setType] = useState<(typeof DIAPER_TYPES)[number]>('cis');
   const [color, setColor] = useState<(typeof POOP_COLORS)[number] | null>(null);
   const [texture, setTexture] = useState<(typeof POOP_TEXTURES)[number] | null>(null);
-  const [rash, setRash] = useState<(typeof RASH_LEVELS)[number]>('none');
-  const [cream, setCream] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,8 +92,6 @@ export default function DiaperScreen() {
         // sarı, sulu" gibi anlamsız kayıtlar birikirdi.
         color: hasPoop(type) ? color : null,
         consistency: hasPoop(type) ? texture : null,
-        rash_status: rash,
-        cream_applied: cream,
         note: note.trim() || null,
       }));
       setColor(null);
@@ -131,23 +126,12 @@ export default function DiaperScreen() {
     subtitle: fullMoment(r.changed_at) ?? undefined,
     stats: [
       { label: 'Tip', value: TYPE_LABELS[r.diaper_type] ?? '—' },
-      {
-        label: 'Pişik',
-        value: RASH_LABELS[r.rash_status] ?? '—',
-        tone: r.rash_status === 'severe' ? 'warn' : r.rash_status === 'none' ? 'good' : 'neutral',
-      },
-      { label: 'Krem', value: r.cream_applied ? 'Sürüldü' : 'Sürülmedi' },
     ],
-    // Şiddetli pişik hekime danışma eşiği; listede tek satıra sıkışıp
-    // gözden kaçıyordu.
-    warning: r.rash_status === 'severe' ? 'Şiddetli pişik kaydedilmiş. Sürüyorsa hekime danış.' : null,
     rows: [
       { label: 'Değişim zamanı', value: fullMoment(r.changed_at) },
       { label: 'Bez tipi', value: TYPE_LABELS[r.diaper_type] },
       { label: 'Renk', value: r.color ? COLOR_LABELS[r.color] : null },
       { label: 'Kıvam', value: r.consistency ? TEXTURE_LABELS[r.consistency] : null },
-      { label: 'Pişik durumu', value: RASH_LABELS[r.rash_status] },
-      { label: 'Krem', value: r.cream_applied ? 'Evet' : 'Hayır' },
     ],
     note: r.note,
     audit: r,
@@ -184,11 +168,7 @@ export default function DiaperScreen() {
               <StatTile label="Toplam" value={String(sum?.total_count ?? 0)} />
               <StatTile label="Çiş" value={String(sum?.wet_count ?? 0)} />
               <StatTile label="Kaka" value={String(sum?.dirty_count ?? 0)} />
-              <StatTile
-                label="Pişik"
-                value={RASH_LABELS[sum?.worst_rash_status ?? 'none'] ?? '—'}
-                tone={sum?.worst_rash_status === 'severe' ? 'warn' : 'neutral'}
-              />
+              <StatTile label="Kuru" value={String(sum?.dry_count ?? 0)} />
             </View>
             {/* 'İkisi' hem çiş hem kaka sayıldığı için toplamları aşabilir. */}
             <Text style={s.hint}>
@@ -218,8 +198,6 @@ export default function DiaperScreen() {
               detail={[
                 r.color ? COLOR_LABELS[r.color] : null,
                 r.consistency ? TEXTURE_LABELS[r.consistency] : null,
-                r.rash_status !== 'none' ? `pişik: ${RASH_LABELS[r.rash_status]}` : null,
-                r.cream_applied ? 'krem' : null,
                 r.note,
               ]
                 .filter(Boolean)
@@ -254,20 +232,6 @@ export default function DiaperScreen() {
           </>
         ) : null}
 
-        <Text style={s.label}>Pişik durumu</Text>
-        <Chips options={RASH_LEVELS} value={rash} onChange={(v) => v && setRash(v)} labels={RASH_LABELS} disabled={busy || !canEdit} />
-
-        <View style={s.switchRow}>
-          <Text style={s.label}>Pişik kremi sürüldü</Text>
-          <Switch
-            value={cream}
-            onValueChange={setCream}
-            disabled={busy || !canEdit}
-            trackColor={{ true: colors.primary, false: colors.border }}
-            thumbColor={colors.surface}
-          />
-        </View>
-
         <Text style={s.label}>Not</Text>
         <TextInput
           style={s.input}
@@ -292,7 +256,6 @@ const s = StyleSheet.create({
   hint: { ...typography.tiny, color: colors.textFaint, marginTop: spacing.xs },
   gap: { height: spacing.sm },
   tiles: { flexDirection: 'row', gap: spacing.sm },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm },
   input: {
     height: 50,
     borderRadius: radius.md,

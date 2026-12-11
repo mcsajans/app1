@@ -14,7 +14,7 @@ import { Button, ButtonRow, FormError } from './ui';
  *
  * **Kapatılamaz.** Geri tuşu ve dışına dokunma kapatmaz; tek çıkış yolu
  * onaylamak ya da oturumu kapatmaktır. Gerekçe hukuki: aydınlatma ve açık
- * rıza olmadan çocuğa ait sağlık/gelişim verisi işlemenin dayanağı yok, bu
+ * rıza olmadan çocuğa ait günlük bakım verisini işlemenin dayanağı yok, bu
  * yüzden "sonra hatırlat" seçeneği olamaz — `PermissionsSheet`ten farkı bu
  * (izinler isteğe bağlı, onaylar değil).
  *
@@ -76,7 +76,7 @@ export function ConsentGate() {
           <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
             <Text style={s.title}>Onayın gerekiyor</Text>
             <Text style={s.lead}>
-              Bebiqa, bebeğine ait sağlık ve gelişim kayıtlarını tutuyor. Devam etmeden önce
+              Bebiqa, bebeğinin beslenme, uyku ve günlük bakım kayıtlarını tutuyor. Devam etmeden önce
               aşağıdaki metinleri okuyup onaylaman gerekiyor.
             </Text>
 

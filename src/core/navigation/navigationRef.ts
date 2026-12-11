@@ -7,6 +7,11 @@ export type RootStackParamList = {
   profile: undefined;
   settings: undefined;
   /**
+   * Reklamları Kaldır. Modül DEĞİL (reklam-kaldirma.md §5): katalogda yok,
+   * ana ekrandaki ızgarada görünmüyor — `settings` gibi bir hesap ekranı.
+   */
+  removeAds: undefined;
+  /**
    * Beslenme ekranı hangi sekmeyle açılsın (alt modül anahtarı).
    *
    * `Record<ModuleKey, undefined>` kümesinden **dışlanır**: kesişim alınsaydı
@@ -14,6 +19,12 @@ export type RootStackParamList = {
    * olurdu.
    */
   feeding: { tab?: ModuleKey } | undefined;
+  /**
+   * Tek bir takip sisteminin ekranı. Modül rotası DEĞİL: Takip Sistemi
+   * ızgarada kutu olarak durmuyor, her takip sistemi ana ekrandaki kendi
+   * karesinden bu rotayla açılıyor.
+   */
+  trackerDetail: { trackerId: number };
 } & Record<Exclude<ModuleKey, 'feeding'>, undefined>;
 
 /**

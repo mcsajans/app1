@@ -97,7 +97,7 @@ export function humanDuration(totalSec: number | null | undefined): string {
 /**
  * DECIMAL sütunları mysql2'den `"120.00"` biçiminde dizge gelir; olduğu gibi
  * basmak listede "120.00 ml", "2.00 kaşık" gösteriyordu. Gereksiz ondalık
- * kırpılır, anlamlı olan (örn. 7,5 ml ilaç ölçüsü) korunur.
+ * kırpılır, anlamlı olan (örn. 7,5 ml) korunur.
  */
 export function amountText(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '?';

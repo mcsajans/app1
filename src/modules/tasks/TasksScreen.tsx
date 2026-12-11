@@ -34,9 +34,7 @@ import { withSaveFeedback } from '../../core/feedback/withSaveFeedback';
 const NOTE_PLACEHOLDER: Record<TaskType, string> = {
   formula_prep: 'Önce sıcak suyu koy, sonra mamayı ekle…',
   breast_milk_feed: 'Buzdolabından çıkarıp ılıt, mikrodalga kullanma…',
-  medicine: 'Tok karnına ver…',
   care: 'Suyu fazla sıcak yapma…',
-  vaccine: 'Aşı karnesini almayı unutma…',
   custom: 'Eklemek istediğin ayrıntı…',
 };
 
@@ -90,7 +88,6 @@ export default function TasksScreen() {
   const [scoops, setScoops] = useState('5');
   const [hot, setHot] = useState('90');
   const [cold, setCold] = useState('60');
-  const [dose, setDose] = useState('');
   const [note, setNote] = useState('');
   /** Kaç dakika önce uyarılacağı; boş liste "bildirim yok" demektir. */
   const [offsets, setOffsets] = useState<number[]>([...DEFAULT_OFFSETS]);
@@ -122,7 +119,6 @@ export default function TasksScreen() {
   const reset = () => {
     setTitle('');
     setNote('');
-    setDose('');
     setOpen(false);
     setEditing(null);
     setError(null);
@@ -150,7 +146,6 @@ export default function TasksScreen() {
     setScoops(text(d?.formula_scoops));
     setHot(text(d?.hot_water_ml));
     setCold(text(d?.cold_water_ml));
-    setDose(d?.dose ?? '');
     setNote(task.note ?? '');
     setOffsets(task.notification_offsets ?? []);
     setDeviceAlarm(task.enable_device_alarm);
@@ -162,13 +157,8 @@ export default function TasksScreen() {
    * "Düzenle" yalnızca görevi AÇANA çıkar: atanan kişinin işi görevi yapmak,
    * kapsamını değiştirmek değil. Sunucu yetkiyi `editor` seviyesinde tutuyor
    * (TEKNIK_DOKUMAN §22.11) — bu kısıt arayüzün kararı.
-   *
-   * Aşı görevi dışarıda kalır: o, randevunun kopyasıdır
-   * (`vaccines.assigned_task_id`) ve saatini buradan değiştirmek görevi
-   * randevudan ayırırdı. Aşı görevi Aşı Takibi ekranından düzenlenir.
    */
-  const canEditTask = (task: Task) =>
-    task.creator.user_id === myUserId && task.task_type !== 'vaccine';
+  const canEditTask = (task: Task) => task.creator.user_id === myUserId;
 
   const run = async (fn: () => Promise<unknown>, after: () => void = () => undefined) => {
     setBusy(true);
@@ -218,10 +208,6 @@ export default function TasksScreen() {
       };
     }
     if (type === 'breast_milk_feed') return { ...kept, formula_amount_ml: n(amount) };
-    if (type === 'medicine') {
-      const value = dose.trim() ? { ...kept, dose: dose.trim() } : kept;
-      return Object.keys(value).length ? value : null;
-    }
     return Object.keys(kept).length ? kept : null;
   };
 
@@ -463,20 +449,6 @@ export default function TasksScreen() {
                 />
               </View>
             </View>
-          </>
-        ) : null}
-
-        {type === 'medicine' ? (
-          <>
-            <Text style={s.label}>Doz</Text>
-            <TextInput
-              style={s.input}
-              value={dose}
-              onChangeText={setDose}
-              placeholder="5 damla"
-              placeholderTextColor={colors.textFaint}
-              editable={!busy}
-            />
           </>
         ) : null}
 

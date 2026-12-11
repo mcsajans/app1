@@ -9,9 +9,7 @@ import type { Task, TaskDetails, TaskType } from '../../core/api/modules';
 export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   formula_prep: 'Mama hazırla',
   breast_milk_feed: 'Sağılmış süt ver',
-  medicine: 'İlaç içir',
   care: 'Bakım',
-  vaccine: 'Aşı',
   custom: 'Diğer',
 };
 
@@ -24,9 +22,7 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
 export const TASK_TYPE_ICONS = {
   formula_prep: 'taskFormula',
   breast_milk_feed: 'taskBreastMilk',
-  medicine: 'taskMedicine',
   care: 'taskCare',
-  vaccine: 'taskVaccine',
   custom: 'taskCustom',
 } as const satisfies Record<TaskType, string>;
 
@@ -69,7 +65,6 @@ export function recipeLine(type: TaskType, d: TaskDetails | null): string | null
   if (type === 'breast_milk_feed' && d.pumping_stash_id) {
     parts.push(`sağılmış süt #${d.pumping_stash_id}`);
   }
-  if (d.dose) parts.push(d.dose);
 
   return parts.length ? parts.join(' • ') : null;
 }

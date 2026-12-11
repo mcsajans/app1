@@ -23,7 +23,7 @@ Bu doküman, 0-3 yaş çocuk takip sisteminin backend (Node.js) ve mobil (React 
   | Nerede | Değişken | Yerel değer |
   | :--- | :--- | :--- |
   | Mobil | `EXPO_PUBLIC_API_URL` (`.env.local`) | `http://10.0.2.2:4000` (Android emülatörü) |
-  | Sunucu | `PUBLIC_BASE_URL` (`.env`) | `http://bebektakip.test` |
+  | Sunucu | `PUBLIC_BASE_URL` (`.env`) | `http://bebiqa.test` |
 
   Mobil tarafta değişken verilmezse **yerel sunucu** varsayılır (Android
   emülatörü `10.0.2.2`, iOS simülatörü `localhost`). Daha önce varsayılan
@@ -34,7 +34,7 @@ Bu doküman, 0-3 yaş çocuk takip sisteminin backend (Node.js) ve mobil (React 
 
   **Yüklenen dosyaların adresi göreli taşınır** (`/uploads/...`). Mutlak
   adres taşımak, cihazın sunucunun kendini bildiği konak adını çözebilmesini
-  gerektiriyordu; yerel kurulumda bu `bebektakip.test` olduğu için hiçbir
+  gerektiriyordu; yerel kurulumda bu `bebiqa.test` olduğu için hiçbir
   telefon çözemiyor ve müzik çalar sessizce hiç başlamıyordu. Ayrıntı:
   `TEKNIK_DOKUMAN.md` §22.5.1.
 
@@ -76,12 +76,13 @@ cihazda duyulurdu.
 | **Hatırlatıcılar (Zamanlı/Periyodik)** | Belirlenen saatte / periyotta | `bildirim2.mp3` | 4 | `reminders_v2` |
 | **Görev Zamanı Geldiğinde** | Görev saati ulaştığı anda | `bildirim5.mp3` | 4 | `tasks_v2` |
 | **Gecikmiş Görev Uyarısı** | Görev zamanı geçtikten sonra her 5 dakikada 1 | `bildirim6.mp3` | 4 | `tasks_overdue_v2` |
+| **Takip Sistemi** | Öğe günü yaklaştığında (aynı gün … 1 ay önce) ve tekrarlayan hatırlatmada (her gün / hafta / ay) | `bildirim7.mp3` | 3 | `trackers_v2` |
 | **Aşı Bildirimleri** | 7 gün, 2 gün, 1 gün önceden | `bildirim4.mp3` | 2 | `vaccines_v2` |
 | **Aşı Günü** | Randevu anında | `bildirim4.mp3` | 4 | `vaccines_v2` |
 
-`bildirim7.mp3` kütüphanede duruyor ama hiçbir olaya bağlı değil. Dosya yine
-de pakete giriyor, böylece bir olaya atanması gerektiğinde yeniden derleme
-gerekmez.
+`bildirim4.mp3` aşı modülü kaldırıldığından (1.0.1) hiçbir olaya bağlı değil;
+`bildirim7.mp3` Takip Sistemi'ne atandı. Dosyalar yine de pakete giriyor,
+böylece bir olaya atanması gerektiğinde yeniden derleme gerekmez.
 
 > **Kanal kimliklerindeki `_v2` eki şart.** Android'de bir kanalın sesi ve
 > önemi oluşturulduktan sonra uygulama tarafından **değiştirilemez**; yalnızca
@@ -320,7 +321,7 @@ Bebeğin alt değişim ve pişik takip modülüdür.
     `doNotMixPersistent` olmalı — denetimler yalnızca bu iki kiple çalışıyor.
   - **Adres göreli taşınır.** Mutlak adres, cihazın sunucunun kendini bildiği
     konak adını (`PUBLIC_BASE_URL`) çözebilmesini gerektiriyordu; yerel
-    kurulumda bu `bebektakip.test` olduğu için hiçbir telefon çözemiyor ve
+    kurulumda bu `bebiqa.test` olduğu için hiçbir telefon çözemiyor ve
     çalma **sessizce** hiç başlamıyordu. Ayrıntı: `TEKNIK_DOKUMAN.md` §22.5.1.
   - **Çalma hatası ekranda gösterilir** (`status.error`). Önceden hiç
     okunmuyordu: başarısız çalma, sessiz bir çalardan ayırt edilemiyordu.

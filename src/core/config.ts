@@ -103,7 +103,7 @@ export const API_PATH_PREFIX = `/api/${API_VERSION}`;
  * çeviriyor. Canlı kurulumda ikisi aynıdır, bu yüzden varsayılanı `ORIGIN`.
  *
  * Ayrı bir değişken olması şart: yerel geliştirmede istemci `http://10.0.2.2`
- * adresine bağlanırken sunucu hâlâ `http://bebektakip.test/uploads/...`
+ * adresine bağlanırken sunucu hâlâ `http://bebiqa.test/uploads/...`
  * döndürüyor. İkisi tek değerden türetilseydi önek eşleşmez, çeviri sessizce
  * atlanır ve emülatörde hiçbir fotoğraf yüklenmezdi.
  *
@@ -124,7 +124,7 @@ export const API_BASE_URL = `${API_REQUEST_ORIGIN}${API_PATH_PREFIX}`;
 /**
  * İsme dayalı sanal konağı seçen `Host` başlığı.
  *
- * Yalnızca yerel geliştirmede gerekiyor: Apache `bebektakip.test` konağına
+ * Yalnızca yerel geliştirmede gerekiyor: Apache `bebiqa.test` konağına
  * isteği ancak bu başlığı görünce yönlendiriyordu, IP'ye yapılan çıplak istek
  * varsayılan konağa düşüp 404 veriyordu. Canlı sunucuda adres gerçek olduğu
  * için başlık boş kalır.

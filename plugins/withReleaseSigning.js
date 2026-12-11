@@ -47,12 +47,20 @@ const SIGNING_CONFIG = [
   '        }',
 ].join('\n');
 
+/*
+ * Acik atama (`signingConfig = ...`) bilincli: AGP'nin yeni surumleri Groovy
+ * bosluklu cagri bicimini kabul etmiyor ve `expo-iap` sablondaki satirlari
+ * tam da bu yuzden cevirip duruyor (hyodotdev/openiap#228). O eklenti
+ * yalnizca `signingConfigs.debug` satirlarini ceviriyor, buraya yazdigimiz
+ * `.release` satirini gormuyor -- yani bosluklu biraksaydik sablonun geri
+ * kalani cevrilmisken tek basina eski bicimde kalirdi.
+ */
 const RELEASE_BUILD_TYPE = [
   "            if (project.hasProperty('BEBIQA_UPLOAD_STORE_FILE')) {",
-  '                signingConfig signingConfigs.release',
+  '                signingConfig = signingConfigs.release',
   '            } else {',
   "                logger.warn('UYARI: BEBIQA_UPLOAD_* tanimli degil; release derlemesi DEBUG anahtariyla imzalaniyor ve Play Console tarafindan reddedilir.')",
-  '                signingConfig signingConfigs.debug',
+  '                signingConfig = signingConfigs.debug',
   '            }',
 ].join('\n');
 
@@ -73,8 +81,25 @@ module.exports = function withReleaseSigning(config) {
     contents = contents.replace(debugConfig, (m) => m + SIGNING_CONFIG);
 
     // 2) buildTypes.release icindeki debug imzasini degistir (iki yorum satiri dahil).
+    //
+    // `signingConfig[ \t]*=?[ \t]*`: satir iki yazimla da gelebiliyor.
+    // Sablonun kendisi Groovy bosluklu cagri bicimini (`signingConfig
+    // signingConfigs.debug`) uretiyor, ama `expo-iap` eklentisi kendi
+    // app/build.gradle mod'unda bunu acik atamaya ceviriyor
+    // (`signingConfig = signingConfigs.debug`) -- AGP'nin yeni katı atama
+    // kurali icin, bkz. hyodotdev/openiap#228. Mod'u bizimkinden ONCE
+    // calistigi icin biz artik cevrilmis metni goruyoruz ve yalnizca
+    // bosluklu bicimi arayan kalip sessizce tutmuyordu. Hata mesaji da
+    // yanilticiydi ("signingConfig satiri bulunamadi"): satir yerinde,
+    // yalnizca yazimi degismis.
+    //
+    // Siralamaya guvenmemek icin iki bicim de kabul ediliyor: eklenti
+    // kaldirilirsa ya da sira degisirse kalip yine tutar.
+    //
+    // `\r?\n`: dosya LF uretiliyor ama Windows'ta CRLF'e donen bir
+    // kopyada da calissin.
     const releaseSigning =
-      /[ \t]*\/\/ Caution! In production[^\n]*\n[ \t]*\/\/ see https:\/\/reactnative\.dev\/docs\/signed-apk-android\.\n[ \t]*signingConfig signingConfigs\.debug/;
+      /[ \t]*\/\/ Caution! In production[^\n]*\r?\n[ \t]*\/\/ see https:\/\/reactnative\.dev\/docs\/signed-apk-android\.\r?\n[ \t]*signingConfig[ \t]*=?[ \t]*signingConfigs\.debug/;
     if (!releaseSigning.test(contents)) {
       throw new Error(
         'withReleaseSigning: buildTypes.release icindeki signingConfig satiri bulunamadi.',

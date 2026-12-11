@@ -164,7 +164,7 @@ export function ResetDataSheet({
                       'Uyku ve bez değişimi kayıtları',
                       'Süt sağma kayıtları ve stok',
                       'Hatırlatıcılar, sessiz saatler ve görevler',
-                      'Aşı takvimi kayıtları ve bildirim geçmişi',
+                      'Bildirim geçmişi',
                     ].map((line) => (
                       <View key={line} style={s.listRow}>
                         <Text style={s.bullet}>•</Text>

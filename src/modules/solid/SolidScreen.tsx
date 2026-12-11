@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 
 import { RecordRow, amountText, clockOf } from '../../components/records';
 import { RecordDetailSheet, fullMoment, type RecordDetail } from '../../components/RecordDetail';
@@ -9,7 +9,7 @@ import { errorText } from '../../core/api/client';
 import { iso, solidService, type SolidRecord } from '../../core/api/modules';
 import { useAsyncData } from '../../core/hooks/useAsyncData';
 import { useBabyStore } from '../../core/stores/useBabyStore';
-import { colors, radius, spacing, typography } from '../../core/theme';
+import { colors, typography } from '../../core/theme';
 import { withSaveFeedback } from '../../core/feedback/withSaveFeedback';
 import { SolidFormSheet, type SolidFormValues } from './SolidFormSheet';
 import { CATEGORY_LABELS, REACTION_LABELS, UNIT_LABELS } from './labels';
@@ -38,17 +38,11 @@ export default function SolidScreen() {
     () => (babyId ? solidService.list(babyId) : Promise.resolve({ feedings: [] })),
     [babyId],
   );
-  const allergies = useAsyncData(
-    () => (babyId ? solidService.allergies(babyId) : Promise.resolve({ foods: [] })),
-    [babyId],
-  );
 
   const records = list.data?.feedings ?? [];
-  const allergyRows = allergies.data?.foods ?? [];
 
   const refreshAll = () => {
     list.reload();
-    allergies.reload();
   };
 
   const openForm = () => {
@@ -107,14 +101,14 @@ export default function SolidScreen() {
 
   /** Geçmiş satırına dokununca açılan ayrıntılı rapor. */
   const detailOf = (r: SolidRecord): RecordDetail => ({
-    icon: r.reaction === 'allergic' ? 'allergy' : r.reaction === 'loved' ? 'loved' : 'solid',
+    icon: r.reaction === 'loved' ? 'loved' : 'solid',
     title: r.food_name ?? 'Ek gıda',
     subtitle: fullMoment(r.started_at) ?? undefined,
     stats: [
       {
         label: 'Tepki',
-        value: r.reaction ? REACTION_LABELS[r.reaction].replace(/^\S+\s/, '') : '—',
-        tone: r.reaction === 'allergic' ? 'warn' : r.reaction === 'loved' ? 'good' : 'neutral',
+        value: (r.reaction && REACTION_LABELS[r.reaction]) || '—',
+        tone: r.reaction === 'loved' ? 'good' : 'neutral',
       },
       {
         label: 'Miktar',
@@ -122,9 +116,6 @@ export default function SolidScreen() {
       },
       { label: '3 gün kuralı', value: r.is_three_day_rule ? 'Evet' : 'Hayır' },
     ],
-    warning: r.reaction === 'allergic'
-      ? 'Bu gıdada alerjik tepki kaydedilmiş. Tekrar vermeden önce hekime danış.'
-      : null,
     rows: [
       { label: 'Yiyecek', value: r.food_name },
       { label: 'Kategori', value: r.food_category ? CATEGORY_LABELS[r.food_category] : null },
@@ -166,20 +157,6 @@ export default function SolidScreen() {
       <ReadOnlyBanner />
       {error ? <FormError message={error} /> : null}
 
-      {/* ── Alerji uyarı kartı ── */}
-      {allergyRows.length > 0 ? (
-        <View style={s.alertCard}>
-          <Text style={s.alertTitle}>Alerji / reaksiyon gösterilen gıdalar</Text>
-          {allergyRows.map((a) => (
-            <Text key={`${a.food_name}-${a.reaction}`} style={s.alertRow}>
-              • {a.food_name}
-              {a.occurrence_count > 1 ? ` (${a.occurrence_count} kez)` : ''}
-              {a.last_note ? ` — ${a.last_note}` : ''}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-
       {/*
         Ekleme formu alt sayfada: ekranın işi kayıtları göstermek.
         Düğme listenin ÜSTÜNDE duruyor — en sık yapılan iş o ve geçmiş
@@ -198,7 +175,7 @@ export default function SolidScreen() {
           records.map((r) => (
             <RecordRow
               key={r.id}
-              icon={r.reaction === 'allergic' ? 'allergy' : r.reaction === 'loved' ? 'loved' : 'solid'}
+              icon={r.reaction === 'loved' ? 'loved' : 'solid'}
               title={r.food_name ?? 'Ek gıda'}
               detail={[
                 r.food_category ? CATEGORY_LABELS[r.food_category]?.replace(/^\S+\s/, '') : null,
@@ -232,15 +209,4 @@ export default function SolidScreen() {
 
 const s = StyleSheet.create({
   hint: { ...typography.small, color: colors.textSoft },
-  /* Alerji kartı: listenin üstünde, kırmızı çerçeveli uyarı. */
-  alertCard: {
-    gap: 2,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    backgroundColor: colors.surface,
-  },
-  alertTitle: { ...typography.small, color: colors.danger, fontWeight: '700' },
-  alertRow: { ...typography.small, color: colors.danger },
 });

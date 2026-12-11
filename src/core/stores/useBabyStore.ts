@@ -4,7 +4,7 @@ import { api, apiRequest } from '../api/client';
 import { endpoints } from '../api/endpoints';
 import { getDb } from '../db';
 import { uuidv4 } from '../utils/uuid';
-import type { Baby, BloodType, Gender, Permission } from '../types';
+import type { Baby, Gender, Permission } from '../types';
 
 type Row = {
   id: number;
@@ -15,12 +15,6 @@ type Row = {
   gender: string;
   birth_date: string;
   birth_time: string | null;
-  birth_weight_g: number | null;
-  birth_height_cm: number | null;
-  head_circumference_cm: number | null;
-  is_premature: number;
-  gestational_age_weeks: number | null;
-  blood_type: string | null;
   note: string | null;
   photo_path: string | null;
   photo_url: string | null;
@@ -41,12 +35,6 @@ type ServerBaby = {
   gender: string;
   birth_date: string;
   birth_time: string | null;
-  birth_weight_g: number | null;
-  birth_height_cm: number | null;
-  head_circumference_cm: number | null;
-  is_premature: boolean;
-  gestational_age_weeks: number | null;
-  blood_type: string | null;
   note: string | null;
   photo_path: string | null;
   photo_url: string | null;
@@ -66,12 +54,6 @@ const toBaby = (r: Row): Baby => ({
   gender: r.gender as Gender,
   birthDate: r.birth_date,
   birthTime: r.birth_time,
-  birthWeightG: r.birth_weight_g,
-  birthHeightCm: r.birth_height_cm,
-  headCircumferenceCm: r.head_circumference_cm,
-  isPremature: r.is_premature === 1,
-  gestationalAgeWeeks: r.gestational_age_weeks,
-  bloodType: (r.blood_type as BloodType | null) ?? null,
   note: r.note,
   photoPath: r.photo_path,
   photoUrl: r.photo_url,
@@ -92,12 +74,6 @@ export type BabyInput = {
   gender: Gender;
   birthDate: string;
   birthTime?: string | null;
-  birthWeightG?: number | null;
-  birthHeightCm?: number | null;
-  headCircumferenceCm?: number | null;
-  isPremature: boolean;
-  gestationalAgeWeeks?: number | null;
-  bloodType?: BloodType | null;
   note?: string | null;
 };
 
@@ -106,7 +82,14 @@ const trimmed = (v: string | null | undefined): string | null => {
   return t === '' ? null : t;
 };
 
-/** Form girdisini sunucunun beklediği gövdeye çevirir. */
+/**
+ * Form girdisini sunucunun beklediği gövdeye çevirir.
+ *
+ * Profil yalnızca ad, cinsiyet, doğum tarihi/saati, not ve fotoğraf taşır.
+ * Ölçüm ve klinik alanlar (doğum kilosu/boyu, baş çevresi, prematürelik,
+ * kan grubu) bilerek gönderilmiyor: uygulama günlük bakım rutini günlüğü
+ * olarak konumlanıyor (modules_doc/yayinhatasi.md §3.2).
+ */
 function toPayload(input: BabyInput): Record<string, unknown> {
   return {
     first_name: input.firstName.trim(),
@@ -114,14 +97,6 @@ function toPayload(input: BabyInput): Record<string, unknown> {
     gender: input.gender,
     birth_date: input.birthDate,
     birth_time: trimmed(input.birthTime),
-    birth_weight_g: input.birthWeightG ?? null,
-    birth_height_cm: input.birthHeightCm ?? null,
-    head_circumference_cm: input.headCircumferenceCm ?? null,
-    is_premature: input.isPremature,
-    // Prematüre değilken bu alanı DOLU göndermek sunucuda 422 üretir;
-    // tutarlılık istemcide de korunur.
-    gestational_age_weeks: input.isPremature ? (input.gestationalAgeWeeks ?? null) : null,
-    blood_type: input.bloodType ?? null,
     note: trimmed(input.note),
   };
 }
@@ -206,18 +181,14 @@ export const useBabyStore = create<BabyStore>((set, get) => ({
         const b = data.babies[i];
         await txn.runAsync(
           `INSERT INTO babies (server_id, sync_uuid, first_name, last_name, gender,
-                               birth_date, birth_time, birth_weight_g, birth_height_cm,
-                               head_circumference_cm, is_premature, gestational_age_weeks,
-                               blood_type, note, photo_path, photo_url,
+                               birth_date, birth_time, note, photo_path, photo_url,
                                is_selected, is_owner, my_permission,
                                owner_name, member_count, sort_order,
                                owner_user_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             b.id, b.sync_uuid, b.first_name, b.last_name, b.gender,
-            b.birth_date, b.birth_time, b.birth_weight_g, b.birth_height_cm,
-            b.head_circumference_cm, b.is_premature ? 1 : 0, b.gestational_age_weeks,
-            b.blood_type, b.note, b.photo_path, b.photo_url,
+            b.birth_date, b.birth_time, b.note, b.photo_path, b.photo_url,
             b.is_selected ? 1 : 0, b.is_owner ? 1 : 0, b.my_permission ?? 'owner',
             b.owner_name ?? null, b.member_count ?? 1, i,
             b.owner_id, now, now,

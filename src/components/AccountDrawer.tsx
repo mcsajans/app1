@@ -9,6 +9,7 @@ import { useAuthStore } from '../core/auth/useAuthStore';
 import { APP_NAME, APP_VERSION } from '../core/config';
 import { navigateTo, type RootStackParamList } from '../core/navigation/navigationRef';
 import { useBabyStore } from '../core/stores/useBabyStore';
+import { useEntitlementStore } from '../core/purchases/useEntitlementStore';
 import { Icon, type IconName } from './Icon';
 import { colors, radius, spacing, typography } from '../core/theme';
 import { Avatar } from './Brand';
@@ -38,6 +39,22 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const babyCount = useBabyStore((s) => s.babies.length);
+
+  /*
+   * Reklamsızlık satırı.
+   *
+   * `page_enabled` panelden gelen ana anahtar: mağaza incelemesi sürerken ya
+   * da ürün onaylanmamışken satır gizlenebiliyor, bunun için yeni bir APK
+   * gerekmiyor (reklam-kaldirma.md §3).
+   *
+   * Hakkı OLAN kullanıcıda satır, anahtar kapalı olsa bile gösteriliyor:
+   * parasını ödemiş kullanıcının durumunu göreceği ve aboneliğini yöneteceği
+   * tek yer burası. Satış kapalıyken satın alma yolunu kapatmak doğru, ama
+   * mevcut aboneyi kendi aboneliğinden koparmak değil.
+   */
+  const adsPageEnabled = useEntitlementStore((st) => st.product.page_enabled);
+  const adsRemoved = useEntitlementStore((st) => st.adsRemoved());
+  const showRemoveAds = adsPageEnabled || adsRemoved;
   const [signingOut, setSigningOut] = useState(false);
 
   /*
@@ -164,6 +181,14 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
           <View style={s.group}>
             <Row icon="edit" label="Bilgilerimi düzenle" onPress={() => go('profile')} />
             <Row icon="settings" label="Ayarlar" onPress={() => go('settings')} />
+            {/* İstenen konum: "Ayarlar" düğmesinin ALTINDA (§5). */}
+            {showRemoveAds ? (
+              <Row
+                icon="adsOff"
+                label={adsRemoved ? 'Reklamsız kullanım' : 'Reklamları Kaldır'}
+                onPress={() => go('removeAds')}
+              />
+            ) : null}
           </View>
 
           <View style={s.spacer} />

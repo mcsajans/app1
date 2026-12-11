@@ -10,7 +10,7 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
 }
 
 /** Şema sürümü `PRAGMA user_version` içinde tutulur. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 /**
  * Yerel offline ayna. Sunucu şemasının alt kümesi — giriş sonrası API'den
@@ -94,16 +94,16 @@ export async function migrate(): Promise<void> {
     version = 3;
   }
 
-  // v4 — Modül 1 profil alanları (TEKNIK_DOKUMAN.md §14.0).
+  /*
+   * v4 — Modül 1 profil alanları (TEKNIK_DOKUMAN.md §14.0).
+   *
+   * Ölçüm ve klinik alanlar (doğum kilosu/boyu, baş çevresi, prematürelik,
+   * gebelik haftası, kan grubu) artık yeni kurulumlarda HİÇ açılmıyor; eski
+   * kurulumlarda kalan sütunları v8 boşaltıyor.
+   */
   if (version < 4) {
     for (const [column, type] of [
       ['birth_time', 'TEXT'],
-      ['birth_weight_g', 'INTEGER'],
-      ['birth_height_cm', 'REAL'],
-      ['head_circumference_cm', 'REAL'],
-      ['is_premature', 'INTEGER NOT NULL DEFAULT 0'],
-      ['gestational_age_weeks', 'INTEGER'],
-      ['blood_type', 'TEXT'],
       ['note', 'TEXT'],
       ['photo_url', 'TEXT'],
       ['is_owner', 'INTEGER NOT NULL DEFAULT 0'],
@@ -181,6 +181,48 @@ export async function migrate(): Promise<void> {
       );
     `);
     version = 7;
+  }
+
+  /*
+   * v8 — sağlık/tıbbi özelliklerin kaldırılması (modules_doc/yayinhatasi.md §6.2).
+   *
+   * Aşı, ilaç ve gelişim modülleri uygulamadan tamamen çıktı. Bu modüllerin
+   * yerel aynası hiç tutulmadı ama ara sürümlerde açılmış olma ihtimaline
+   * karşı tablolar `IF EXISTS` ile düşürülür. Katalog önbelleğinde kalan modül
+   * satırları ve bekleyen yazma kuyruğu kayıtları da silinir.
+   *
+   * SQLite'ta sütun düşürmek tabloyu yeniden kurmayı gerektirdiği için bebek
+   * tablosundaki ölçüm/klinik sütunlar yerinde **boşaltılır**; uygulama onları
+   * artık ne yazıyor ne okuyor. Yeni kurulumlarda bu sütunlar hiç açılmadığı
+   * için yalnızca var olanlar güncellenir.
+   */
+  if (version < 8) {
+    await db.execAsync(`
+      DROP TABLE IF EXISTS vaccines;
+      DROP TABLE IF EXISTS baby_vaccines;
+      DROP TABLE IF EXISTS vaccine_definitions;
+      DROP TABLE IF EXISTS medications;
+      DROP TABLE IF EXISTS medication_doses;
+      DROP TABLE IF EXISTS growth_measurements;
+      DELETE FROM module_catalog WHERE module_key IN ('vaccines', 'medication', 'growth');
+      DELETE FROM sync_queue WHERE entity IN ('vaccine', 'vaccines', 'medication', 'medications', 'medication_dose', 'growth');
+    `);
+
+    const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(babies)');
+    const present = new Set(cols.map((c) => c.name));
+    const cleared = [
+      ['birth_weight_g', 'NULL'],
+      ['birth_height_cm', 'NULL'],
+      ['head_circumference_cm', 'NULL'],
+      ['is_premature', '0'],
+      ['gestational_age_weeks', 'NULL'],
+      ['blood_type', 'NULL'],
+    ].filter(([column]) => present.has(column));
+    if (cleared.length > 0) {
+      const set = cleared.map(([column, value]) => `${column} = ${value}`).join(', ');
+      await db.execAsync(`UPDATE babies SET ${set};`);
+    }
+    version = 8;
   }
 
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);

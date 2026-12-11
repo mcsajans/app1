@@ -29,22 +29,27 @@ export const moduleTint = {
   reports: '#A0BCAC',
   // Şablonda 13. kutu yok; ızgaradaki pastel aileye uyan bir ton seçildi.
   tasks: '#F8E0C0',
-  // Aşı: sağlık çağrışımı için soğuk nane tonu. Pastel aileyle uyumlu ama
-  // komşularından (uyku mavisi, bez turkuazı) ayrışacak kadar yeşile çalıyor.
-  vaccines: '#CCEEDC',
-  /*
-   * Gelişim: soğuk menekşe. Uyku (#D0D8F4) daha mavi, günlük akış (#E0CCE0)
-   * daha pembe; ızgarada üçü yan yana gelmediği için bu aradaki ton ayırt
-   * edilebiliyor. Ölçüm/grafik çağrışımı raporlarla aynı aileye düşmesin
-   * diye yeşillerden uzak duruldu.
-   */
-  growth: '#D8D0EC',
-  /*
-   * İlaç: sıcak şeftali. Izgarada gelişimin menekşesi ve aşının nanesiyle
-   * komşu olduğu için ikisinden de uzak bir tonda; görevlerin kavununa
-   * (#F8E0C0) göre daha pembeye çalıyor ki yan yana düşerse ayrışsın.
-   */
-  medication: '#FBD9C8',
+  /** Takip Sistemi — ızgarada kutusu yok; kod içi tutarlılık için. */
+  trackers: '#D8E4F8',
+} as const;
+
+/**
+ * Takip Sistemi renk paleti — kullanıcının her takip sistemine seçtiği ton.
+ *
+ * Anahtarlar sunucuyla ortak sözleşme (`trackers.color`): sunucu yalnızca bu
+ * sekiz anahtarı kabul eder. `tint` kare kutunun pastel zemini (Hızlı
+ * İşlemler kutularıyla aynı aile), `strong` ilerleme çubuğu ve küçük
+ * işaretler için doygun karşılığı.
+ */
+export const trackerPalette = {
+  blue: { tint: '#CCE0F8', strong: '#5B8DEF' },
+  yellow: { tint: '#FCECCC', strong: '#E8A33D' },
+  lavender: { tint: '#D0D8F4', strong: '#7F8FD8' },
+  mint: { tint: '#DCF0F4', strong: '#4FAFB8' },
+  pink: { tint: '#FCDCE0', strong: '#E8939A' },
+  peach: { tint: '#F8CCC8', strong: '#E07A6C' },
+  sage: { tint: '#C0CCC0', strong: '#6F9478' },
+  lilac: { tint: '#E0CCE0', strong: '#A67FB0' },
 } as const;
 
 export const colors = {

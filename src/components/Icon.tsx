@@ -1,5 +1,6 @@
 import React from 'react';
 import { MaterialDesignIcons } from '@react-native-vector-icons/material-design-icons/static';
+import glyphMap from '@react-native-vector-icons/material-design-icons/glyphmaps/MaterialDesignIcons.json';
 
 import { colors } from '../core/theme';
 
@@ -56,26 +57,9 @@ const GLYPHS = {
   timeline: 'timeline-text-outline',
   family: 'account-group-outline',
   reports: 'chart-box-outline',
-  /** Gelişim: yükselen çizgi. Raporların kutulu grafiğinden ayrışsın diye. */
-  growth: 'chart-timeline-variant',
-  /** Gelişim ölçüleri — kart başlıklarında tek tek kullanılıyor. */
-  weight: 'scale-bathroom',
-  height: 'human-male-height-variant',
-  headSize: 'head-outline',
   tasks: 'checkbox-marked-circle-outline',
-  /*
-   * İlaç Takibi (Modül 16). Çizim `taskMedicine` ile aynı hap simgesi; ad
-   * ayrı çünkü biri MODÜL anahtarı (ızgara kutusu bu adla çiziliyor,
-   * `ModuleMeta` açıklamasına bak), diğeri bir görev türü.
-   */
-  medication: 'pill',
-  /*
-   * MDI'de `syringe` ya da `vaccine` adında bir ikon YOK; arama
-   * sonuçlarından tek uygun olan `needle`. `outline` varyantı da
-   * bulunmuyor, bu yüzden burada dolu çizim kullanılıyor — iğne silueti
-   * ince olduğu için pastel kutuda ağır durmuyor.
-   */
-  vaccines: 'needle',
+  /** Takip Sistemi — kullanıcının kendi kurduğu takvim/kontrol listesi. */
+  trackers: 'format-list-checks',
 
   // ── alt gezinme çubuğu ──
   home: 'home-variant-outline',
@@ -86,10 +70,8 @@ const GLYPHS = {
   // ── görev türleri ──
   taskFormula: 'bottle-tonic-outline',
   taskBreastMilk: 'cup-outline',
-  taskMedicine: 'pill',
   taskCare: 'lotion-outline',
   taskCustom: 'clipboard-text-outline',
-  taskVaccine: 'needle',
 
   // ── izinler ──
   bell: 'bell-outline',
@@ -104,7 +86,6 @@ const GLYPHS = {
   nap: 'white-balance-sunny',
   pee: 'water-outline',
   poop: 'emoticon-poop',
-  allergy: 'alert-octagon-outline',
   loved: 'heart-outline',
   used: 'check-circle-outline',
 
@@ -121,6 +102,8 @@ const GLYPHS = {
   camera: 'camera-outline',
   key: 'key-variant',
   chevron: 'chevron-right',
+  /** Yasal metin bağlantısı — Ayarlar > Yasal. */
+  legal: 'file-document-outline',
   repeat: 'repeat',
   repeatOff: 'repeat-off',
   /** Şifre alanındaki "göster" düğmesi — gizliyken bu çizilir. */
@@ -147,15 +130,9 @@ const GLYPHS = {
   share: 'share-variant-outline',
   teddy: 'teddy-bear',
 
-  // ── aşı takibi ──
-  /** Yapılacağı yer — sağlık ocağı / hastane. */
-  hospital: 'hospital-building',
-  /** Doktor adı satırı. `doctor` ikonu bir kişi silueti; stetoskop daha okunur. */
-  doctor: 'stethoscope',
+  // ── takvim / plan ──
   location: 'map-marker-outline',
-  /** Yan etki: ateş. */
-  fever: 'thermometer',
-  /** Atlanan aşının rozeti — iptal değil, bilinçli atlama. */
+  /** Atlanan öğenin rozeti — iptal değil, bilinçli atlama. */
   skipped: 'minus-circle-outline',
   upcoming: 'calendar-clock-outline',
 
@@ -168,6 +145,39 @@ const GLYPHS = {
    * veli toplantısı da.
    */
   event: 'calendar-star-outline',
+
+  // ── reklamsızlık (modules_doc/reklam-kaldirma.md §6) ──
+  /**
+   * "Reklamları Kaldır" satırı ve sayfa başlığı. `advertisements-off`
+   * seçildi çünkü ne yapıldığını doğrudan anlatıyor; `block-helper` gibi
+   * genel bir yasak işareti, satırda "hesap kapatma" gibi okunabilirdi.
+   */
+  adsOff: 'advertisements-off',
+  /** Abonelik rozeti — hakkı olan kullanıcıda satırın sağında durur. */
+  premium: 'crown-outline',
+  /** Satın almayı geri yükleme; Google bu düğmeyi ZORUNLU tutuyor (§2.2). */
+  restore: 'restore',
+  /** Hak doğrulandı işareti — sayfadaki "aboneliğin etkin" durumu. */
+  verified: 'check-decagram-outline',
+
+  /** Arama kutusu (takip sistemi ikon seçici). */
+  search: 'magnify',
+  /** Öğe "geri al" — yapıldı/atlandı işaretini kaldırır. */
+  undo: 'undo-variant',
+  /** Ekran başlığındaki "daha fazla" menüsü. */
+  more: 'dots-vertical',
+
+  // ── takip sistemi veri alanı türleri ──
+  /** Metin alanı. */
+  fieldText: 'form-textbox',
+  /** Çoktan seçmeli (tek seçim). */
+  fieldSingle: 'radiobox-marked',
+  /** Çoklu seçim. */
+  fieldMulti: 'checkbox-multiple-marked-outline',
+  /** Sayı alanı. */
+  fieldNumber: 'numeric',
+  /** Girilmiş veri kayıtları başlığı. */
+  dataEntries: 'table-large',
 } as const;
 
 export type IconName = keyof typeof GLYPHS;
@@ -187,4 +197,46 @@ export function Icon({
   color?: string;
 }) {
   return <MaterialDesignIcons name={GLYPHS[name]} size={size} color={color} />;
+}
+
+/* ───────────── Kütüphaneden serbest seçim (takip sistemi ikonları) ───────────── */
+
+/*
+ * Takip sistemi ikonunu kullanıcı seçiyor: semantik sözlük burada yetmez,
+ * kütüphanedeki ad doğrudan saklanır. Kütüphaneye erişim yine bu dosyada
+ * kalır (ekranlar seti tanımaz); süzme/arama kuralları
+ * `modules/trackers/iconCatalog.ts`'te.
+ *
+ * Ad listesi aynı paketin glif haritasından okunuyor — `/static` bileşeni
+ * zaten bu haritayı paketliyor, ek boyut maliyeti yok.
+ */
+type LibraryGlyph = keyof typeof glyphMap;
+
+/** Kütüphanedeki tüm ikon adları (~7400), alfabetik. Bir kez hesaplanır. */
+let allGlyphs: readonly string[] | null = null;
+export function libraryGlyphNames(): readonly string[] {
+  if (!allGlyphs) allGlyphs = Object.keys(glyphMap).sort();
+  return allGlyphs;
+}
+
+/** Ad kütüphanede var mı? Bilinmeyen ad çizilirse kutu boş "?" görünürdü. */
+export function hasLibraryGlyph(name: string): boolean {
+  return Object.prototype.hasOwnProperty.call(glyphMap, name);
+}
+
+/**
+ * Kütüphaneden ada göre ikon. Yalnızca kullanıcının seçtiği ikonlar için;
+ * uygulamanın kendi ikonları `Icon` + semantik ad ile çizilir.
+ */
+export function LibraryIcon({
+  glyph,
+  size = 24,
+  color = colors.text,
+}: {
+  glyph: string;
+  size?: number;
+  color?: string;
+}) {
+  const name = (hasLibraryGlyph(glyph) ? glyph : 'star-outline') as LibraryGlyph;
+  return <MaterialDesignIcons name={name} size={size} color={color} />;
 }

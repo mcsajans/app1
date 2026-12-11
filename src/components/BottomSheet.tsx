@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Animated, Easing, Modal, Pressable, ScrollView,
+  Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView,
   StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ export function BottomSheet({
   title,
   subtitle,
   busy,
+  avoidKeyboard,
   onClose,
   children,
 }: {
@@ -34,6 +35,14 @@ export function BottomSheet({
   subtitle?: string;
   /** Kaydetme sürerken karartmaya dokunmak sayfayı kapatmaz. */
   busy?: boolean;
+  /**
+   * Klavye açıldığında sayfa klavyenin üstüne çıkar. Birden çok metin
+   * alanı olan uzun formlar için (Takip Sistemi kurulumu). Expo
+   * uygulamaları kenardan kenara çizildiği için Android'de pencere klavyeye
+   * göre küçülmüyor; Expo belgesi iki platformda da `behavior="padding"`
+   * öneriyor. İsteğe bağlı tutuldu: mevcut sayfalar olduğu gibi kalsın.
+   */
+  avoidKeyboard?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -76,27 +85,33 @@ export function BottomSheet({
         />
       </Animated.View>
 
-      <Animated.View
-        style={[
-          s.sheet,
-          {
-            maxHeight: height * 0.92,
-            paddingBottom: insets.bottom + spacing.lg,
-            transform: [{ translateY }],
-          },
-        ]}
+      <KeyboardAvoidingView
+        behavior={avoidKeyboard ? 'padding' : undefined}
+        enabled={!!avoidKeyboard}
+        style={s.stage}
       >
-        <View style={s.handle} />
-        <ScrollView
-          contentContainerStyle={s.content}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+        <Animated.View
+          style={[
+            s.sheet,
+            {
+              maxHeight: height * 0.92,
+              paddingBottom: insets.bottom + spacing.lg,
+              transform: [{ translateY }],
+            },
+          ]}
         >
-          <Text style={s.title}>{title}</Text>
-          {subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}
-          {children}
-        </ScrollView>
-      </Animated.View>
+          <View style={s.handle} />
+          <ScrollView
+            contentContainerStyle={s.content}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={s.title}>{title}</Text>
+            {subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -111,11 +126,14 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(17, 24, 39, 0.45)',
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  /*
+   * Sayfa akış içinde alta yaslanır (eskiden `position: absolute`). Böylece
+   * klavye kaçınması açıkken eklenen alt dolgu sayfayı yukarı iter;
+   * `flexShrink` de uzun içeriğin kalan yüksekliğe sığmasını sağlar.
+   */
+  stage: { flex: 1, justifyContent: 'flex-end', pointerEvents: 'box-none' },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexShrink: 1,
     backgroundColor: colors.bg,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { File } from 'expo-file-system';
 
 import { api, apiRequest } from '../api/client';
 import { endpoints } from '../api/endpoints';
@@ -104,6 +105,21 @@ function toPayload(input: BabyInput): Record<string, unknown> {
 export type PhotoFile = { uri: string; name: string; type: string };
 
 /**
+ * Seçilen fotoğrafı multipart parçasına çevirir.
+ *
+ * **1.0.1 hata düzeltmesi (görev listesi G5).** Expo SDK 58 global `fetch`'i
+ * `expo/fetch` ile değiştiriyor ve o, React Native'in `{ uri, name, type }`
+ * nesnesini dosya parçası olarak tanımıyor ("Unsupported FormDataPart
+ * implementation"). İstek telefondan hiç çıkmıyor, istemci bunu "Sunucuya
+ * ulaşılamadı" olarak gösteriyordu — fotoğraf ne oluşturmada ne
+ * düzenlemede kaydedilebiliyordu. `expo-file-system`'in `File` sınıfı `Blob`
+ * arayüzünü (`bytes()`, `name`, `type`) uyguluyor; `expo/fetch` onu okuyabiliyor.
+ */
+function photoPart(photo: PhotoFile): Blob {
+  return new File(photo.uri) as unknown as Blob;
+}
+
+/**
  * Kayıt alanlarını ve fotoğrafı TEK multipart gövdede toplar.
  *
  * Önceden fotoğraf ayrı bir istekle yükleniyordu ve bu, oluşturmada iki tura
@@ -125,7 +141,7 @@ function toFormData(input: BabyInput, photo: PhotoFile, syncUuid?: string): Form
     if (value === null || value === undefined || value === '') continue;
     form.append(key, typeof value === 'boolean' ? String(value) : String(value));
   }
-  form.append('photo', photo as unknown as Blob);
+  form.append('photo', photoPart(photo), photo.name);
   return form;
 }
 
@@ -141,7 +157,8 @@ type BabyStore = {
   /** Oluşturulan bebeğin sunucu id'si döner — fotoğraf ancak kayıt var olunca yüklenebilir. */
   /** Fotoğraf verilirse kayıtla AYNI multipart istekte gider. */
   addBaby: (input: BabyInput, photo?: PhotoFile | null) => Promise<number>;
-  updateBaby: (id: number, input: BabyInput, photo?: PhotoFile | null) => Promise<void>;
+  /** `removePhoto`: mevcut fotoğrafı kaldır (yeni fotoğraf yoksa). */
+  updateBaby: (id: number, input: BabyInput, photo?: PhotoFile | null, removePhoto?: boolean) => Promise<void>;
   /** Yalnızca fotoğrafı değiştirmek için; kayıt alanlarına dokunmaz. */
   uploadPhoto: (id: number, file: PhotoFile) => Promise<void>;
   selectBaby: (id: number) => Promise<void>;
@@ -217,14 +234,17 @@ export const useBabyStore = create<BabyStore>((set, get) => ({
     return data.baby.id;
   },
 
-  updateBaby: async (id, input, photo) => {
+  updateBaby: async (id, input, photo, removePhoto) => {
     if (photo) {
       await apiRequest(endpoints.babies.detail(id), {
         method: 'PUT',
         body: toFormData(input, photo),
       });
     } else {
-      await api.put(endpoints.babies.detail(id), toPayload(input));
+      await api.put(endpoints.babies.detail(id), {
+        ...toPayload(input),
+        ...(removePhoto ? { remove_photo: true } : {}),
+      });
     }
     await get().sync();
   },
@@ -233,7 +253,7 @@ export const useBabyStore = create<BabyStore>((set, get) => ({
     // multipart gövde: sınır (boundary) değerini fetch'in kendisi üretmeli,
     // bu yüzden Content-Type başlığı elle SET EDİLMEZ.
     const form = new FormData();
-    form.append('photo', file as unknown as Blob);
+    form.append('photo', photoPart(file), file.name);
 
     await apiRequest(endpoints.babies.photo(id), { method: 'POST', body: form });
     await get().sync();
@@ -253,7 +273,17 @@ export const useBabyStore = create<BabyStore>((set, get) => ({
 
   removeBaby: async (id) => {
     await api.delete(endpoints.babies.detail(id));
+    // Yerel aynadan da düşer: sync yalnızca sunucudaki bebekleri yazıyor
+    // ve silinen satır seçili kalırsa üst şerit boş bir profili gösterirdi.
+    const db = await getDb();
+    await db.runAsync('DELETE FROM babies WHERE server_id = ?', [id]);
     await get().sync();
+    const { babies, selectedId } = get();
+    if (selectedId === id || !babies.some((b) => b.id === selectedId)) {
+      const next = babies.find((b) => b.id !== id) ?? null;
+      if (next) await get().selectBaby(next.id).catch(() => undefined);
+      else set({ selectedId: null });
+    }
   },
 
   selected: () => {

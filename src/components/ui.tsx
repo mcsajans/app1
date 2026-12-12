@@ -1,7 +1,7 @@
 import React from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput,
-  View, ViewStyle,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
+  TextInput, View, ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,8 +27,23 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
     paddingTop: insets.top + spacing.sm,
     paddingBottom: insets.bottom + navSpace + spacing.lg,
   };
-  if (!scroll) return <View style={[s.screen, pad]}>{children}</View>;
+  /*
+   * Klavye kaçınması (görev listesi G2) — TÜM ekranlar bu iskeletten geçtiği
+   * için tek yerde. Expo uygulamaları kenardan kenara çizildiğinden Android
+   * pencereyi klavyeye göre küçültmüyor; sarmalayıcı olmadan formun alttaki
+   * kutuları (not, sessiz saat etiketi…) klavyenin arkasında kalıyordu.
+   * iOS'ta `padding`, Android'de `height`: kaydırma alanı klavyenin üstünde
+   * biter ve odaktaki kutu kaydırılarak görünür kalır.
+   */
+  if (!scroll) {
+    return (
+      <KeyboardAvoidingView style={s.screen} behavior={KEYBOARD_BEHAVIOR}>
+        <View style={[s.screen, pad]}>{children}</View>
+      </KeyboardAvoidingView>
+    );
+  }
   return (
+    <KeyboardAvoidingView style={s.screen} behavior={KEYBOARD_BEHAVIOR}>
     <ScrollView
       style={s.screen}
       contentContainerStyle={[s.scrollPad, pad]}
@@ -43,11 +58,15 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
        * bileşene iletilir; kimse işlemezse yine klavye kapanır.
        */
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
     >
       {children}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
+
+const KEYBOARD_BEHAVIOR = Platform.OS === 'ios' ? 'padding' : 'height';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   return <View style={[s.card, style]}>{children}</View>;

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bebiqa",
     "slug": "bebiqa",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.bebiqa.app",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#FFF4F8",
         "foregroundImage": "./assets/android-icon-foreground.png",

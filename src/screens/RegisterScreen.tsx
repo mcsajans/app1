@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError, errorText } from '../core/api/client';
 import {
@@ -90,7 +90,7 @@ export default function RegisterScreen({ onGoLogin }: { onGoLogin: () => void })
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <View style={s.hero}>
           <BrandLogo slot="project" size={96} />
           <Text style={s.title}>Hesap oluştur</Text>
@@ -209,7 +209,7 @@ export default function RegisterScreen({ onGoLogin }: { onGoLogin: () => void })
             <Text style={s.link}>Giriş yap</Text>
           </Pressable>
         </Card>
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

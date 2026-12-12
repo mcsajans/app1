@@ -26,7 +26,7 @@ export function BottomSheet({
   title,
   subtitle,
   busy,
-  avoidKeyboard,
+  avoidKeyboard = true,
   onClose,
   children,
 }: {
@@ -40,7 +40,11 @@ export function BottomSheet({
    * alanı olan uzun formlar için (Takip Sistemi kurulumu). Expo
    * uygulamaları kenardan kenara çizildiği için Android'de pencere klavyeye
    * göre küçülmüyor; Expo belgesi iki platformda da `behavior="padding"`
-   * öneriyor. İsteğe bağlı tutuldu: mevcut sayfalar olduğu gibi kalsın.
+   * öneriyor.
+   *
+   * 1.0.1 (görev listesi G2): varsayılan **açık**. Önceden yalnızca dört
+   * sayfa açıyordu ve sessiz saat, hatırlatıcı, kayıt formlarında alttaki
+   * kutular klavyenin arkasında kalıyordu. Kapatmak için `false` verilir.
    */
   avoidKeyboard?: boolean;
   onClose: () => void;
@@ -87,7 +91,7 @@ export function BottomSheet({
 
       <KeyboardAvoidingView
         behavior={avoidKeyboard ? 'padding' : undefined}
-        enabled={!!avoidKeyboard}
+        enabled={avoidKeyboard}
         style={s.stage}
       >
         <Animated.View

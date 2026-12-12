@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { api, ApiError, errorText } from '../core/api/client';
 import { endpoints } from '../core/api/endpoints';
@@ -20,7 +20,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <SectionTitle hint="E-posta adresi değiştirilemez; hesabın kimliği olarak kullanılır.">
           Bilgilerim
         </SectionTitle>
@@ -30,7 +30,7 @@ export default function ProfileScreen() {
           Şifre değiştir
         </SectionTitle>
         <PasswordForm />
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import { Chips } from '../../components/records';
 import { DateField, TimeField, TimeListField } from '../../components/DateTimeField';
@@ -23,6 +24,9 @@ import { useBabyStore } from '../../core/stores/useBabyStore';
 import { type IconName } from '../../components/Icon';
 import { colors, radius, spacing, typography } from '../../core/theme';
 import { withSaveFeedback } from '../../core/feedback/withSaveFeedback';
+import type { RootStackParamList } from '../../core/navigation/navigationRef';
+import { Icon } from '../../components/Icon';
+import { ScheduledNotificationsSheet } from './ScheduledNotificationsSheet';
 
 const CATEGORY_LABELS: Record<string, string> = {
   feeding: 'Besleme', breastfeeding: 'Emzirme', sleep: 'Uyku',
@@ -204,6 +208,10 @@ export default function RemindersScreen() {
   const [qEnd, setQEnd] = useState('07:00');
   const [qLabel, setQLabel] = useState('');
   const [qMask, setQMask] = useState(QUIET_DAYS_ALL);
+  /** G3: cihazdaki planlı bildirimler listesi. */
+  const [scheduledOpen, setScheduledOpen] = useState(false);
+  /** Düzenlenen sessiz saat; null ise form "yeni" kipinde. */
+  const [editingQuiet, setEditingQuiet] = useState<QuietHour | null>(null);
 
   const list = useAsyncData(
     () => (babyId ? reminderService.list(babyId) : Promise.resolve({ reminders: [] })),
@@ -215,6 +223,17 @@ export default function RemindersScreen() {
   );
   const reminders = list.data?.reminders ?? [];
   const windows = quiet.data?.quiet_hours ?? [];
+
+  /*
+   * G4: ana ekran takviminden gelinmiş olabilir.
+   *  - `newOnDate` → o tarihe ön tanımlı tek seferlik hatırlatıcı formu
+   *  - `editReminderId` → o hatırlatıcının düzenleme formu (liste yüklenince)
+   * `nonce` aynı tarihe ikinci kez basıldığında da formun açılmasını sağlar.
+   */
+  const route = useRoute<RouteProp<RootStackParamList, 'reminders'>>();
+  const params = route.params;
+  const [handledParams, setHandledParams] = useState<string | null>(null);
+  const paramsKey = params ? JSON.stringify(params) : null;
 
   // Ekran açıldığında izin durumu okunur — kullanıcı arada sistem
   // ayarlarından izni kapatmış olabilir ve ekran bunu göstermeliydi.
@@ -357,6 +376,42 @@ export default function RemindersScreen() {
     setOpen(true);
   };
 
+  /**
+   * Takvimden "+ Bu tarihe hatırlatıcı ekle": tek seferlik, belirli saatli,
+   * tarihi seçili gün. Saat 09:00 önerilir; kullanıcı formda değiştirir.
+   */
+  const startNewOnDate = (date: string) => {
+    setEditing(null);
+    setTitle('');
+    setDescription('');
+    setCategory('custom');
+    setMode('fixed_times');
+    setRecurrence('none');
+    setDays([]);
+    setStartDate(date);
+    setEndDate(null);
+    setOffsets([0]);
+    setTimes(['09:00']);
+    setError(null);
+    setOpen(true);
+  };
+
+  /*
+   * Yönlendirme parametresi render sırasında işlenir ("önceki değere göre
+   * durumu ayarla" kalıbı): efekt içinde setState zincirleme render üretir.
+   * `handledParams` aynı parametrenin ikinci kez uygulanmasını engeller.
+   */
+  if (params && paramsKey !== handledParams) {
+    if (params.newOnDate) {
+      setHandledParams(paramsKey);
+      startNewOnDate(params.newOnDate);
+    } else if (params.editReminderId && list.data) {
+      const target = reminders.find((r) => r.id === params.editReminderId);
+      setHandledParams(paramsKey);
+      if (target) startEdit(target);
+    }
+  }
+
   /** Formu kapatır; düzenleme kipinden de çıkar. */
   const closeForm = () => {
     setOpen(false);
@@ -402,20 +457,52 @@ export default function RemindersScreen() {
     setBusy(true);
     setError(null);
     try {
-      await withSaveFeedback(() => quietHourService.create(babyId, {
+      const body = {
         label: qLabel.trim() || null,
         start_time: qStart,
         end_time: qEnd,
         days_mask: qMask,
-      }));
-      setQLabel('');
-      setQuietOpen(false);
+      };
+      const target = editingQuiet;
+      await withSaveFeedback(() => (target
+        ? quietHourService.update(target.id, body)
+        : quietHourService.create(babyId, body)));
+      closeQuietForm();
       reloadAndReschedule();
     } catch (err) {
       setError(errorText(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Sessiz saati forma yükler (G2: düzenleme). */
+  const startEditQuiet = (w: QuietHour) => {
+    setEditingQuiet(w);
+    setQStart(w.start_time.slice(0, 5));
+    setQEnd(w.end_time.slice(0, 5));
+    setQLabel(w.label ?? '');
+    setQMask(w.days_mask);
+    setError(null);
+    setQuietOpen(true);
+  };
+
+  /** Formu kapatır ve "yeni" kipine döner; bir sonraki ekleme temiz başlasın. */
+  const closeQuietForm = () => {
+    setQuietOpen(false);
+    setEditingQuiet(null);
+    setQLabel('');
+    setQStart('22:00');
+    setQEnd('07:00');
+    setQMask(QUIET_DAYS_ALL);
+  };
+
+  /** Açık/kapalı anahtarı — aralığı silmeden geçici olarak devre dışı bırakır. */
+  const toggleQuiet = (w: QuietHour) => {
+    void quietHourService
+      .update(w.id, { is_enabled: !w.is_enabled })
+      .then(reloadAndReschedule)
+      .catch((e) => setError(errorText(e)));
   };
 
   const deleteQuiet = (w: QuietHour) => {
@@ -803,10 +890,22 @@ export default function RemindersScreen() {
       {/* ── Planlama durumu ── */}
       {permission === 'granted' ? (
         <Card>
-          <View style={s.statusHead}>
+          {/* G3: özet dokunulabilir — cihazdaki planlı bildirimlerin listesini açar. */}
+          <Pressable
+            onPress={() => setScheduledOpen(true)}
+            style={({ pressed }) => [s.statusHead, pressed && s.pressedRow]}
+            accessibilityRole="button"
+            accessibilityLabel={`Cihazda planlı ${report?.scheduled ?? 0} bildirim. Listeyi aç`}
+          >
             <Text style={s.label}>Cihazda planlı bildirim</Text>
-            <Text style={s.statusCount}>{syncing ? '…' : (report?.scheduled ?? 0)}</Text>
-          </View>
+            <View style={s.statusRight}>
+              <Text style={s.statusCount}>{syncing ? '…' : (report?.scheduled ?? 0)}</Text>
+              <Icon name="chevron" size={20} color={colors.textFaint} />
+            </View>
+          </Pressable>
+          <Pressable onPress={() => setScheduledOpen(true)} hitSlop={6} accessibilityRole="button">
+            <Text style={s.linkText}>Listeyi gör, düzenle veya sil</Text>
+          </Pressable>
           {report ? (
             <Text style={s.hint}>
               {[
@@ -931,6 +1030,23 @@ export default function RemindersScreen() {
         {form}
       </BottomSheet>
 
+      {babyId ? (
+        <ScheduledNotificationsSheet
+          visible={scheduledOpen}
+          babyId={babyId}
+          babyName={baby?.firstName ?? ''}
+          reminders={reminders}
+          repeatOf={repeatLabel}
+          canEdit={canEdit}
+          onClose={() => setScheduledOpen(false)}
+          onEditReminder={(r) => {
+            setScheduledOpen(false);
+            startEdit(r);
+          }}
+          onDeleteReminder={onDelete}
+        />
+      ) : null}
+
       {/* ── Sessiz saatler ── */}
       <SectionTitle hint="Bu aralıklarda alarmlar ertelenir, sessize alınır veya atlanır.">
         Sessiz saatler
@@ -943,19 +1059,42 @@ export default function RemindersScreen() {
           <Text style={s.hint}>Sessiz saat tanımlı değil — alarmlar her saatte çalar.</Text>
         ) : (
           windows.map((w) => (
-            <Pressable key={w.id} onLongPress={() => deleteQuiet(w)} style={s.row}>
-              <View style={s.rowBody}>
-                <Text style={[s.rowTitle, !w.is_enabled && s.dim]}>
-                  {w.start_time}–{w.end_time}
-                  {w.label ? ` · ${w.label}` : ''}
-                </Text>
-                <Text style={s.rowDetail}>
-                  {describeDays(w.days_mask)}
-                  {/* Gece yarısını aşan aralık kullanıcıya açıkça söylenir. */}
-                  {w.end_time < w.start_time ? ' · ertesi sabaha kadar' : ''}
-                </Text>
+            <View key={w.id} style={s.rowWrap}>
+              <View style={s.row}>
+                <View style={s.rowBody}>
+                  <Text style={[s.rowTitle, !w.is_enabled && s.dim]}>
+                    {w.start_time.slice(0, 5)}–{w.end_time.slice(0, 5)}
+                    {w.label ? ` · ${w.label}` : ''}
+                  </Text>
+                  <Text style={s.rowDetail}>
+                    {describeDays(w.days_mask)}
+                    {/* Gece yarısını aşan aralık kullanıcıya açıkça söylenir. */}
+                    {w.end_time < w.start_time ? ' · ertesi sabaha kadar' : ''}
+                    {w.is_enabled ? '' : ' · kapalı'}
+                  </Text>
+                </View>
+                {canEdit ? (
+                  <Switch
+                    value={w.is_enabled}
+                    onValueChange={() => toggleQuiet(w)}
+                    trackColor={{ true: colors.primary, false: colors.border }}
+                    thumbColor={colors.surface}
+                    accessibilityLabel="Sessiz saati aç/kapat"
+                  />
+                ) : null}
               </View>
-            </Pressable>
+              {/* G2: düzenle/sil görünür düğmeler (önceden yalnızca uzun basmayla silme vardı). */}
+              {canEdit ? (
+                <View style={s.rowActions}>
+                  <Pressable onPress={() => startEditQuiet(w)} disabled={busy} style={s.linkBtn} accessibilityRole="button">
+                    <Text style={s.linkText}>Düzenle</Text>
+                  </Pressable>
+                  <Pressable onPress={() => deleteQuiet(w)} disabled={busy} style={s.linkBtn} accessibilityRole="button">
+                    <Text style={[s.linkText, s.linkDanger]}>Sil</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
           ))
         )}
       </Card>
@@ -968,8 +1107,8 @@ export default function RemindersScreen() {
       <BottomSheet
         visible={quietOpen}
         busy={busy}
-        onClose={() => setQuietOpen(false)}
-        title="Sessiz saat ekle"
+        onClose={closeQuietForm}
+        title={editingQuiet ? 'Sessiz saati düzenle' : 'Sessiz saat ekle'}
         subtitle="Bu aralıklarda alarmlar ertelenir, sessize alınır veya atlanır."
       >
         <Text style={s.label}>Etiket</Text>
@@ -1010,8 +1149,12 @@ export default function RemindersScreen() {
           </View>
         <View style={s.gap} />
         <ButtonRow>
-          <Button label={busy ? 'Kaydediliyor…' : 'Sessiz saati kaydet'} onPress={saveQuiet} disabled={busy || !canEdit} />
-          <Button label="Vazgeç" variant="ghost" onPress={() => setQuietOpen(false)} disabled={busy || !canEdit} />
+          <Button
+            label={busy ? 'Kaydediliyor…' : editingQuiet ? 'Değişiklikleri kaydet' : 'Sessiz saati kaydet'}
+            onPress={saveQuiet}
+            disabled={busy || !canEdit}
+          />
+          <Button label="Vazgeç" variant="ghost" onPress={closeQuietForm} disabled={busy || !canEdit} />
         </ButtonRow>
       </BottomSheet>
     </Screen>
@@ -1097,7 +1240,9 @@ const s = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1 },
   statusHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  statusCount: { ...typography.h2, color: colors.primary, marginLeft: 'auto' },
+  statusCount: { ...typography.h2, color: colors.primary },
+  pressedRow: { opacity: 0.6 },
+  statusRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: 'auto' },
   timeRow: { flexDirection: 'row', gap: spacing.sm },
   timeCol: { flex: 1 },
   days: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs },

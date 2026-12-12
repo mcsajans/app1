@@ -11,6 +11,7 @@ import SettingsScreen from '../../screens/SettingsScreen';
 import ProfileScreen from '../../screens/ProfileScreen';
 import RemoveAdsScreen from '../../screens/RemoveAdsScreen';
 import TrackerDetailScreen from '../../modules/trackers/TrackerDetailScreen';
+import ModuleReportScreen from '../../modules/reports/ModuleReportScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -77,6 +78,15 @@ export function RootNavigator() {
           options={detailOptions('Takip Sistemi')}
         />
       ) : null}
+      {/*
+        * Modül içi rapor: uyku/beslenme/bez ekranlarının sağ üstündeki
+        * düğmeden açılır. Başlığı ekranın kendisi modüle göre yazar.
+        */}
+      <Stack.Screen
+        name="moduleReport"
+        component={ModuleReportScreen}
+        options={detailOptions('Rapor')}
+      />
       {pushable.map((m) => (
         <Stack.Screen
           key={m.key}

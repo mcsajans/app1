@@ -20,6 +20,7 @@ import { MODULE_SCREENS } from '../core/navigation/moduleScreens';
 import { openModule } from '../core/navigation/navigationRef';
 import { useCanEdit } from '../components/permission';
 import { TrackerSection } from '../modules/trackers/TrackerSection';
+import { ActivityCalendar } from '../components/ActivityCalendar';
 
 
 /**
@@ -151,6 +152,9 @@ export default function HomeScreen() {
 
   return (
     <Screen>
+      {/* ── Aylık Aktivite Takvimi (G4) — Anlık Durum'un hemen üstünde, kapalı başlar ── */}
+      <ActivityCalendar babyId={selected.id} canEdit={canEdit} remindersOn={isOn('reminders')} />
+
       {/* ── Anlık Durum ── */}
       <Text style={s.section}>Anlık Durum</Text>
 

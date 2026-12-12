@@ -18,6 +18,7 @@ import { useAsyncData } from '../../core/hooks/useAsyncData';
 import { useBabyStore } from '../../core/stores/useBabyStore';
 import { colors, radius, spacing, typography } from '../../core/theme';
 import { withSaveFeedback } from '../../core/feedback/withSaveFeedback';
+import { ModuleTodayCard, useReportHeaderButton } from '../reports/ModuleTodayCard';
 
 const TYPE_LABELS: Record<string, string> = {
   cis: 'Çiş', kaka: 'Kaka', karisik: 'İkisi', kuru: 'Kuru',
@@ -42,6 +43,7 @@ export default function DiaperScreen() {
   const today = localDate();
 
   const canEdit = useCanEdit();
+  useReportHeaderButton('diaper');
 
   const [type, setType] = useState<(typeof DIAPER_TYPES)[number]>('cis');
   const [color, setColor] = useState<(typeof POOP_COLORS)[number] | null>(null);
@@ -156,6 +158,8 @@ export default function DiaperScreen() {
   return (
     <Screen>
       <ReadOnlyBanner />
+      {/* ── Bugün (G1.1) — dokununca modül raporu açılır ── */}
+      <ModuleTodayCard module="diaper" reloadKey={summary.data} />
       {error ? <FormError message={error} /> : null}
 
       {/* ── Günlük özet ── */}

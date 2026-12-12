@@ -21,6 +21,7 @@ import { useLiveTimerStore } from '../../core/timers/useLiveTimerStore';
 import { colors, spacing, typography } from '../../core/theme';
 import { showAdAfterAction } from '../../core/ads/adService';
 import { withSaveFeedback } from '../../core/feedback/withSaveFeedback';
+import { ModuleTodayCard, useReportHeaderButton } from '../reports/ModuleTodayCard';
 
 /**
  * Etiketler `core/timers/liveTimer.ts`'ten geliyor: aynı metin kilit ekranı
@@ -62,6 +63,7 @@ export default function SleepScreen() {
   const today = localDate();
 
   const canEdit = useCanEdit();
+  useReportHeaderButton('sleep');
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -251,6 +253,9 @@ export default function SleepScreen() {
   return (
     <Screen>
       <ReadOnlyBanner />
+
+      {/* ── Bugün (G1.1) — dokununca modül raporu açılır ── */}
+      <ModuleTodayCard module="sleep" reloadKey={summary.data} />
 
       {error ? <FormError message={error} /> : null}
 

@@ -9,6 +9,7 @@ import type { ModuleKey } from '../../core/modules/types';
 import { useModuleStore } from '../../core/modules/useModuleStore';
 import type { RootStackParamList } from '../../core/navigation/navigationRef';
 import { FEEDING_TABS } from './tabs';
+import { ModuleTodayCard, useReportHeaderButton } from '../reports/ModuleTodayCard';
 import { colors, radius, spacing, typography } from '../../core/theme';
 
 /**
@@ -33,6 +34,7 @@ export default function FeedingScreen() {
   const states = useModuleStore((s) => s.states);
   const route = useRoute<RouteProp<RootStackParamList, 'feeding'>>();
   const requested = route.params?.tab ?? null;
+  useReportHeaderButton('feeding');
 
   const tabs = useMemo(() => childModules('feeding', states), [states]);
 
@@ -105,6 +107,9 @@ export default function FeedingScreen() {
           })}
         </ScrollView>
       </View>
+
+      {/* Bugün (G1.1): dört sekmenin ortak özeti — sekme değişse de sabit. */}
+      <ModuleTodayCard module="feeding" compact />
 
       {ActiveScreen ? <ActiveScreen /> : null}
     </View>

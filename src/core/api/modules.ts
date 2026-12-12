@@ -1232,6 +1232,93 @@ export const reportService = {
     ),
 };
 
+/* ─────────────── Modül içi raporlar (§25.1) ─────────────── */
+
+export type ModuleReportKey = 'sleep' | 'feeding' | 'diaper';
+export type ModuleReportPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+
+export type ModuleReportPoint = { key: string; label: string } & Record<string, number | string>;
+
+export type ModuleReport = {
+  module: ModuleReportKey;
+  period: ModuleReportPeriod;
+  start_date: string;
+  end_date: string;
+  days: number;
+  /** Kova büyüklüğü: tek gün → saat, 62 güne kadar → gün, ötesi → ay. */
+  granularity: 'hour' | 'day' | 'month';
+  totals: Record<string, number>;
+  series: ModuleReportPoint[];
+};
+
+/**
+ * `GET /reports/:module?baby_id=` — uyku, beslenme ve bez ekranlarının
+ * "Bugün" kartı (`period: 'daily'`) ve rapor ekranı.
+ */
+export const moduleReportService = {
+  get: (
+    module: ModuleReportKey,
+    babyId: Id,
+    period: ModuleReportPeriod,
+    range?: ReportRange | null,
+  ) =>
+    api.get<ModuleReport>(`/reports/${module}`, {
+      query: {
+        baby_id: babyId,
+        period,
+        tz_offset_min: tzOffsetMin(),
+        ...(period === 'custom' ? rangeQuery(range) : {}),
+      },
+    }),
+};
+
+/* ─────────────── Ana ekran aylık takvimi (§25.2) ─────────────── */
+
+export type CalendarDayCounts = {
+  date: string;
+  activities: number;
+  tasks: number;
+  reminders: number;
+  trackers: number;
+};
+
+export type CalendarActivity = {
+  kind: 'feeding' | 'sleep' | 'diaper';
+  ref_id: number;
+  started_at: string;
+  ended_at: string | null;
+  duration_sec: number | null;
+  subtype: string | null;
+  amount_ml: number | null;
+  note: string | null;
+};
+
+export type CalendarDay = {
+  date: string;
+  activities: CalendarActivity[];
+  tasks: { id: number; title: string; task_type: string; status: string; due_time: string; note: string | null }[];
+  reminders: {
+    id: number; title: string; description: string | null; category: ReminderCategory;
+    fixed_times: string[]; is_active: boolean;
+  }[];
+  tracker_items: {
+    id: number; tracker_id: number; tracker_name: string; tracker_color: string | null;
+    title: string; planned_time: string | null; status: 'pending' | 'done' | 'skipped'; note: string | null;
+  }[];
+};
+
+export const calendarService = {
+  month: (babyId: Id, month: string) =>
+    api.get<{ month: string; first_date: string; last_date: string; days: CalendarDayCounts[] }>(
+      babyPath(babyId, '/calendar'),
+      { query: { month, tz_offset_min: tzOffsetMin() } },
+    ),
+  day: (babyId: Id, date: string) =>
+    api.get<CalendarDay>(babyPath(babyId, '/calendar/day'), {
+      query: { date, tz_offset_min: tzOffsetMin() },
+    }),
+};
+
 /* ─────────────────── Bebek verilerini sıfırlama ─────────────────── */
 
 export type ResetDataResult = {

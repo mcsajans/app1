@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError, errorText } from '../core/api/client';
 import { useAuthStore } from '../core/auth/useAuthStore';
@@ -42,7 +42,7 @@ export default function LoginScreen({ onGoRegister }: { onGoRegister: () => void
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <View style={s.hero}>
           <BrandLogo slot="project" size={96} />
           <Text style={s.subtitle}>Devam etmek için hesabına giriş yap.</Text>
@@ -112,7 +112,7 @@ export default function LoginScreen({ onGoRegister }: { onGoRegister: () => void
           // yazdırmanın anlamı yok.
           initialEmail={email}
         />
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

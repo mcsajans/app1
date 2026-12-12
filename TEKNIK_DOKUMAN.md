@@ -6497,8 +6497,204 @@ gider (`accountDeletedMail`; `MAIL_DRY_RUN` açıksa gitmez).
 Kullanıcıya ya da bebeğe bağlı yeni bir tablo eklenirse:
 
 1. Bebeğe bağlıysa `RESET_STEPS`'e (`routes/v1/babies.ts`) eklenir — hem
-   "verileri sıfırla" hem hesap silme oradan geçer.
+   "verileri sıfırla" hem hesap silme oradan geçer. **1.0.2'den beri bebek
+   profili silme (`DELETE /babies/:id`) de aynı adımları çalıştırır** (§25.5).
 2. Kişinin yazdığı satırlar için `USER_CONTENT_DELETES`'e, kişiyi ikincil
    olarak anan NULL'lanabilir sütun için `USER_REFERENCE_NULLS`'a eklenir.
 3. Gizlilik politikası ve `hesap-silme` metni (`sozlesmeler.md`) ile Play
    Veri güvenliği beyanı tutarlı kalmalı.
+
+---
+
+## 25. Görev Listesi Güncellemesi (1.0.2)
+
+Kaynak: `modules_doc/claude_code_gelistirme-gorev-listesi.md` (her maddenin
+yapıldı/yapılmadı durumu dosyanın sonundaki tabloda). **Veritabanı şeması
+değişmedi** — yeni tablo ya da göç yok; yeni uçlar mevcut tablolardan okur.
+Hesap silme / sıfırlama listelerine eklenecek bir şey çıkmadı.
+
+| # | Konu | Sunucu | Mobil |
+|---|---|---|---|
+| G1 | Modül içi "Bugün" kartı + rapor | `GET /reports/:module` (§25.1) | `ModuleTodayCard`, `ModuleReportScreen` |
+| G2 | Sessiz saat düzenle/sil + klavye | `PUT /quiet-hours/:id` hatası düzeltildi (§25.3) | `RemindersScreen`, `Screen`, `BottomSheet` |
+| G3 | Planlı bildirim listesi | — (cihazdan okunur) | `ScheduledNotificationsSheet`, `scheduledList.ts` |
+| G4 | Ana ekran aylık takvim | `GET /babies/:id/calendar[/day]` (§25.2) | `ActivityCalendar` |
+| G5 | Fotoğraf hatası + bebek silme | `remove_photo`, silmede kayıt temizliği (§25.5) | `BabyForm`, `useBabyStore` |
+| G6 | "Doktor" davet rolü | **yapılmadı** — sağlık içeriği yasağı | — |
+| G7 | Gelişim Takibi (`growth`) | **yapılmadı** — 1.0.1'de Play politikası nedeniyle kaldırıldı (göç 030) | — |
+| G8 | Sürüm | — | `app.json` 1.0.2 (versionCode 7) |
+
+### 25.1 Modül içi rapor — `GET /api/v1/reports/:module`
+
+`routes/v1/moduleReports.ts`, pencere hesabı `lib/moduleReports.ts` (saf,
+`moduleReports.test.ts`).
+
+```
+GET /api/v1/reports/:module?baby_id=24&period=daily|weekly|monthly|yearly|custom
+                          &start_date=YYYY-AA-GG&end_date=YYYY-AA-GG&tz_offset_min=180
+```
+
+- `module`: `sleep` | `feeding` | `diaper` (başkası `422`).
+- Bebek sorgudan gelir; yetki `requireBaby('viewer')` (üyelik yoksa `404`).
+- Pencere **bugünü dâhil eder** (genel `/reports/summary` "son tam günler"
+  alıyordu): `daily` = bugün, `weekly` = son 7 gün, `monthly` = son 30 gün,
+  `yearly` = içinde bulunulan ay dâhil son 12 takvim ayı, `custom` = bitiş
+  günü dâhil serbest aralık (en fazla **366** gün; aşılırsa `422`).
+- Kova: tek gün → saat (24), 62 güne kadar → gün, ötesi ve `yearly` → ay.
+  Boş kovalar sıfırla döner.
+
+Yanıt:
+
+```json
+{ "module": "sleep", "period": "weekly", "start_date": "2026-12-06", "end_date": "2026-12-12",
+  "days": 7, "granularity": "day",
+  "totals": { "session_count": 9, "night_sec": 0, "nap_sec": 0, "total_sec": 0,
+              "wake_count": 0, "longest_sec": 0, "avg_sec_per_day": 0 },
+  "series": [ { "key": "2026-12-06", "label": "06.12", "night_sec": 0, "nap_sec": 0, "count": 0, "total_sec": 0 } ] }
+```
+
+`totals` alanları modüle göre:
+
+| Modül | Alanlar |
+|---|---|
+| sleep | `session_count, night_sec, nap_sec, total_sec, wake_count, longest_sec, avg_sec_per_day` |
+| feeding | `count, bottle_ml, formula_ml, breastmilk_ml, breast_sec, breast_count, bottle_count, solid_count, avg_count_per_day, avg_ml_per_day` |
+| diaper | `count, wet_count, dirty_count, dry_count, avg_per_day` |
+
+Mobil:
+
+- `moduleReportService.get(module, babyId, period, range)` (`core/api/modules.ts`).
+- **"Bugün" kartı** — `modules/reports/ModuleTodayCard.tsx`: uyku ve bez
+  ekranlarının en üstünde, beslenme kabuğunda sekmelerin altında. Cümleler
+  `moduleReportFormat.ts` (`todayLines`): "Bugün toplam 11 sa 20 dk uyundu",
+  "Bugün 320 ml biberon, 45 dk emzirme", "Bugün 5 bez değiştirildi". Kart
+  odakta, her başarılı kayıttan sonra (`useSaveFeedbackStore` → `done`),
+  ekranın kendi özeti değişince ve dakikada bir tazelenir.
+- **Rapor düğmesi** — `useReportHeaderButton(module)` native-stack başlığının
+  sağına grafik ikonu koyar; karta dokunmak da raporu açar.
+- **Rapor ekranı** — `modules/reports/ModuleReportScreen.tsx`, rota
+  `moduleReport` (`{ module }`, `RootNavigator`'a ayrı kayıtlı, modül rotası
+  değil). Sekmeler `Günlük | Haftalık | Aylık | Yıllık | Özel`; "Özel" iki
+  `DateField` ile aralık seçtirir (istemci de 366 gün sınırını denetler).
+  Toplam kutuları + `View` tabanlı sütun grafiği (harici kütüphane yok;
+  beslenmede ml / süre / adet çiple seçilir).
+
+### 25.2 Aylık aktivite takvimi — `/babies/:babyId/calendar`
+
+`routes/v1/calendar.ts` (`babiesRouter.use('/:babyId', calendarRouter)`).
+
+```
+GET /api/v1/babies/:babyId/calendar?month=YYYY-AA&tz_offset_min=180
+→ { month, first_date, last_date,
+    days: [ { date, activities, tasks, reminders, trackers } ] }   // yalnızca dolu günler
+
+GET /api/v1/babies/:babyId/calendar/day?date=YYYY-AA-GG&tz_offset_min=180
+→ { date, activities: [ { kind, ref_id, started_at, ended_at, duration_sec, subtype, amount_ml, note } ],
+          tasks:      [ { id, title, task_type, status, due_time, note } ],
+          reminders:  [ { id, title, description, category, fixed_times, is_active } ],
+          tracker_items: [ { id, tracker_id, tracker_name, tracker_color, title, planned_time, status, note } ] }
+```
+
+- Aktivite = `v_timeline` içinde `feeding | sleep | diaper`. `kind` sütunu
+  sabit dizgeyle karşılaştırılınca MySQL "Illegal mix of collations" veriyor;
+  türler **parametre** olarak geçilir (timeline.ts ile aynı).
+- Görev = `tasks.due_time` (iptal edilenler hariç).
+- Hatırlatıcı = yalnızca **tarihli** olanlar (`recurrence_type = 'none'`, tek
+  seferlik ve etkinlik) `start_date` gününde. Her gün tekrar eden bir
+  hatırlatıcı her güne nokta koyup takvimi anlamsızlaştırırdı.
+- Takip öğesi = `tracker_items.planned_date` (silinmiş takip sistemleri hariç).
+- Aşı/ilaç yok: o modüller 1.0.1'de kaldırıldı.
+
+Mobil — `components/ActivityCalendar.tsx` (saf yardımcılar
+`activityCalendarFormat.ts`): ana ekranda **"Anlık Durum"un hemen üstünde**,
+kapalı başlayan akordeon. Açılınca Pazartesi başlangıçlı ay ızgarası; nokta
+renkleri aktivite / görev / hatırlatıcı / takip. Güne dokununca altta o günün
+öğeleri; satıra dokununca **Düzenle** (ilgili ekrana gider; hatırlatıcıda
+`navigateTo('reminders', { editReminderId })` formu doğrudan açar) ya da
+**Sil** (onaylı; görev/hatırlatıcıda önce cihaz alarmları kaldırılır, sonra
+bildirim eşitlemesi). **"+ Bu tarihe hatırlatıcı ekle"** →
+`navigateTo('reminders', { newOnDate })`: tek seferlik, saat 09:00 önerili,
+tarihi seçili gün olan form açılır. `reminders` rota parametresi bu yüzden
+`RootStackParamList`'te tanımlı (`nonce` aynı güne ikinci basışta da formu açar).
+
+### 25.3 Sessiz saatler — düzenle / aç-kapat / sil
+
+Uçlar zaten vardı: `PUT /api/v1/quiet-hours/:id`, `DELETE /api/v1/quiet-hours/:id`.
+
+**Düzeltilen hata:** `PUT` şeması `quietHourSchema.partial()` idi ve zod
+`.default(...)` değerlerini `partial()` sonrasında da uyguluyor (§22.0'daki
+tuzak). Yalnızca `{ "is_enabled": false }` gönderen istek gönderilmeyen
+`days_mask`'i 127'ye (her gün), `auto_from_sleep`'i `false`'a çeviriyordu;
+düzenleme formu da kapalı bir aralığı sessizce açıyordu. Artık ayrı,
+varsayılansız `quietHourUpdateSchema` kullanılıyor.
+
+Mobil (`RemindersScreen`): her satırda aç/kapat anahtarı ve görünür
+**Düzenle / Sil** bağlantıları (önceden yalnızca uzun basmayla silme vardı);
+form düzenleme kipinde "Sessiz saati düzenle" başlığıyla açılır.
+
+### 25.4 Klavye — formlar klavyenin arkasında kalmasın
+
+Expo uygulamaları kenardan kenara çizildiği için Android pencereyi klavyeye
+göre küçültmüyor. Düzeltme ortak bileşenlerde, ekran ekran değil:
+
+- `components/ui.tsx` → `Screen`: içerik `KeyboardAvoidingView`
+  (`behavior: Platform.OS === 'ios' ? 'padding' : 'height'`) içinde;
+  `ScrollView` `keyboardShouldPersistTaps="handled"` +
+  `keyboardDismissMode="interactive"`. Giriş/kayıt/profil ekranlarındaki iç
+  içe ikinci `KeyboardAvoidingView` kaldırıldı (iOS'ta çift dolgu olurdu).
+- `components/BottomSheet.tsx` → `avoidKeyboard` varsayılanı **true** (tüm
+  alt sayfalar: hatırlatıcı, sessiz saat, kayıt formları…). Sayfa zaten
+  `ScrollView` + `keyboardShouldPersistTaps="handled"` taşıyordu.
+- `components/ForgotPasswordSheet.tsx` (kendi `Modal`'ı olan tek metin
+  girişli sayfa): `KeyboardAvoidingView` + kaydırılabilir gövde.
+
+### 25.5 Bebek profili — fotoğraf hatası ve silme
+
+**Fotoğraf hatasının kök nedeni.** Expo SDK 58 global `fetch`'i `expo/fetch`
+ile değiştiriyor (`expo/src/winter/runtime.native.ts`). `expo/fetch`'in
+`FormData` dönüştürücüsü React Native'in `{ uri, name, type }` dosya
+nesnesini **desteklemiyor** (`convertFormData.ts`: "`uri` is not supported");
+istek telefondan hiç çıkmadan hata veriyor, istemci bunu "Sunucuya
+ulaşılamadı" diye gösteriyordu. Emülatörde yeniden üretildi: sunucu
+günlüğünde istek yok, formun en üstünde (ekran dışında) hata kutusu.
+
+Düzeltme (`core/stores/useBabyStore.ts`, `modules/babies/BabyForm.tsx`):
+
+- Dosya parçası `expo-file-system`'in `File` nesnesi (`Blob` arayüzünü —
+  `bytes()`, `name`, `type` — uyguluyor): `form.append('photo', new File(uri), name)`.
+  `Content-Type` elle yazılmaz; sınırı (boundary) `fetch` üretir.
+- Yüklemeden önce `expo-image-manipulator` ile uzun kenar **1080 px**'e
+  indirilir ve her durumda **JPEG** (kalite 0,8) kaydedilir — dosya
+  ~150–400 KB, sunucunun 5 MB sınırının çok altında; iOS HEIC çıktısı da
+  böylece jpg olur (multer yalnızca jpg/png/webp kabul ediyor).
+- Hata kutusu artık "Kaydet" düğmesinin hemen üstünde de görünüyor.
+- **"Kaldır" düzeltmesi:** önceden yalnızca yeni seçimi temizliyordu; kayıtlı
+  fotoğraf sunucuda kalıyordu. `PUT /babies/:id` gövdesine
+  `remove_photo: true` eklendi → `photo_path = NULL` ve dosya diskten silinir
+  (aynı istekte yeni dosya varsa yeni dosya kazanır).
+
+Yeni paketler (`npx expo install`): `expo-image-manipulator`,
+`expo-file-system` — native modül, yeni derleme gerekir.
+
+**Bebeği sil.** Düzenleme formunun altında, yalnızca sahibe görünen
+"Bebeği sil" düğmesi → `Alert` onayı → `DELETE /api/v1/babies/:id`.
+Sunucu artık aynı işlemde `RESET_STEPS`'i çalıştırıp bebeğe ait tüm
+kayıtları **kalıcı** siler, bebek satırını yumuşak siler (`photo_path = NULL`,
+aile üyelikleri pasif, "profili silindi" denetim kaydı kalır) ve fotoğraf
+dosyasını kaldırır. Mobilde `removeBaby` yerel aynadan satırı düşürür,
+eşitler ve aktif bebeği kalan ilk bebeğe geçirir; hiç bebek kalmazsa
+ekranlar "Önce bir bebek profili ekle" boş durumuna döner.
+
+### 25.6 Yapılmayan maddeler
+
+- **G6 — "Doktor" davet rolü:** `AGENTS.md` sağlık içeriği yasağı
+  ("doktor" açıkça sayılıyor). Uygulama Play'de "günlük bakım rutini ve aile
+  planlama" olarak, kişisel geliştirici hesabıyla yayında; tıbbi rol bu
+  beyanla çelişir ve 1.0.0'ın reddedilme nedenine geri döner
+  (`modules_doc/yayinhatasi.md`). Mevcut "Bakıcı" / "Yakın" + izin
+  seviyesi (görüntüleyici) aynı erişimi verir.
+- **G7 — Gelişim Takibi (`growth`, kilo/boy/baş çevresi, WHO persentili,
+  gelişim basamakları):** 1.0.1'de aynı politika nedeniyle tamamen kaldırıldı
+  (göç `030`). Kullanıcı isterse Takip Sistemi'nin kullanıcı tanımlı veri
+  alanlarıyla (sayı alanı vb.) kendi takibini kurabilir; hazır şablon
+  eklenmez (§22.12).

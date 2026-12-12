@@ -25,7 +25,18 @@ export type RootStackParamList = {
    * karesinden bu rotayla açılıyor.
    */
   trackerDetail: { trackerId: number };
-} & Record<Exclude<ModuleKey, 'feeding'>, undefined>;
+  /**
+   * Modül içi rapor (uyku, beslenme, bez) — modül ekranlarının sağ üst
+   * köşesindeki düğmeden ve "Bugün" kartından açılır. Modül rotası değil.
+   */
+  moduleReport: { module: 'sleep' | 'feeding' | 'diaper' };
+  /**
+   * Hatırlatıcılar: ana ekran takviminden "+ Bu tarihe hatırlatıcı ekle"
+   * (`newOnDate`, YYYY-AA-GG) ya da bir hatırlatıcıyı düzenlemek için
+   * (`editReminderId`) açılabilir. `feeding` ile aynı nedenle kümeden dışlanır.
+   */
+  reminders: { newOnDate?: string; editReminderId?: number; nonce?: number } | undefined;
+} & Record<Exclude<ModuleKey, 'feeding' | 'reminders'>, undefined>;
 
 /**
  * Navigasyon ağacının **dışından** yönlendirme yapmak için.

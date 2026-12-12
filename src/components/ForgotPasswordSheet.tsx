@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './Icon';
@@ -108,7 +110,11 @@ export function ForgotPasswordSheet({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={s.scrim}>
+      {/* G2: klavye açılınca sayfa klavyenin üstüne çıkar (kod + iki şifre alanı). */}
+      <KeyboardAvoidingView
+        style={s.scrim}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <Pressable
           style={s.fill}
           onPress={busy ? undefined : onClose}
@@ -117,6 +123,11 @@ export function ForgotPasswordSheet({
         />
         <View style={[s.sheet, { paddingBottom: insets.bottom + spacing.lg }]}>
           <View style={s.handle} />
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={s.scrollBody}
+          >
 
           {step === 'done' ? (
             <>
@@ -244,8 +255,9 @@ export function ForgotPasswordSheet({
               </ButtonRow>
             </>
           )}
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -259,8 +271,9 @@ const s = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    gap: 6,
+    maxHeight: '92%',
   },
+  scrollBody: { gap: 6 },
   handle: {
     alignSelf: 'center', width: 44, height: 4, borderRadius: radius.pill,
     backgroundColor: colors.border, marginBottom: spacing.sm,

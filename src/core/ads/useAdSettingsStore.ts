@@ -83,6 +83,47 @@ export const AD_CONFIG_FALLBACK: AdConfig = {
 const CACHE_KEY = 'ads';
 
 /**
+ * Bu derlemede reklam SDK'sı var mı (`true`).
+ *
+ * Kısa bir süre (27 Aralık 2026) ilk sürümü reklamsız çıkarmak için `false`
+ * yapılmış, AdMob ve ATT paketleri kaldırılmıştı. Aynı gün iki platformun
+ * AdMob uygulaması ve birimleri yeni hesapta (pub-5141136687577171)
+ * hazırlandı ve reklam geri eklendi (`yayina-cikis.md` §13).
+ *
+ * Reklamı derlemeden tamamen çıkarmak gerekirse: bu sabit `false`, iki paket
+ * kaldırılır, `adService.ts` / `AdBannerBar.tsx` boş gövdeye çekilir ve
+ * `app.json`'da AD_ID izni `blockedPermissions`'a eklenir. Yalnızca
+ * geçici olarak kapatmak için panelin ana anahtarı yeterli.
+ */
+export const ADS_IN_BUILD = true;
+
+/**
+ * Bu platform için panelde en az bir reklam birimi girilmiş mi.
+ *
+ * **Platform kapısı.** Panelin ana anahtarı (`enabled`) platform ayırmıyor;
+ * iOS birimleri boşken o anahtar açık olsa da iOS'ta reklam sistemi hiç
+ * kurulmaz: SDK başlamaz, UMP formu ve ATT penceresi açılmaz, banner
+ * çizilmez. Böylece bir platformun birimleri panelde boşken o platform reklamsız
+ * kalır (`yayina-cikis.md` §13). Birimler panele
+ * girildiğinde yeni derleme gerekmeden açılır — `watchAdSettings()`
+ * değişikliği görüp SDK'yı başlatır.
+ *
+ * "Test kimlikleri" anahtarı bu kapıyı **aşmaz**: o anahtar global ve canlı
+ * Android'de test reklamını açmak için kullanılırsa iOS'u da kendiliğinden
+ * reklamlı hâle getirmemeli. Geliştirme derlemesi (`__DEV__`) muaf; orada
+ * her zaman Google'ın test birimi kullanılıyor.
+ */
+function platformHasUnits(
+  interstitial: AdConfig['interstitial'],
+  banner: AdConfig['banner'],
+): boolean {
+  if (__DEV__) return true;
+  return Platform.OS === 'ios'
+    ? Boolean(interstitial.ios || banner.ios)
+    : Boolean(interstitial.android || banner.android);
+}
+
+/**
  * Sunucu yanıtını şekle sokar.
  *
  * Gelen gövde **doğrulanmadan** kullanılmamalı: eski bir sunucu sürümü ya da
@@ -103,12 +144,15 @@ export function normalizeAdConfig(raw: unknown): AdConfig {
   const trig = (o.triggers ?? {}) as Record<string, unknown>;
   const f = AD_CONFIG_FALLBACK;
 
+  const interstitial = { android: str(unit.android), ios: str(unit.ios) };
+  const banner = { android: str(bannerUnit.android), ios: str(bannerUnit.ios) };
+
   return {
-    enabled: bool(o.enabled, f.enabled),
+    enabled: ADS_IN_BUILD && bool(o.enabled, f.enabled) && platformHasUnits(interstitial, banner),
     use_test_ids: bool(o.use_test_ids, f.use_test_ids),
     banner_enabled: bool(o.banner_enabled, f.banner_enabled),
-    interstitial: { android: str(unit.android), ios: str(unit.ios) },
-    banner: { android: str(bannerUnit.android), ios: str(bannerUnit.ios) },
+    interstitial,
+    banner,
     child_directed: bool(o.child_directed, f.child_directed),
     under_age_of_consent: bool(o.under_age_of_consent, f.under_age_of_consent),
     ump_enabled: bool(o.ump_enabled, f.ump_enabled),

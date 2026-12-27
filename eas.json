@@ -42,6 +42,9 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://www.bebiqa.app"
+      },
+      "ios": {
+        "resourceClass": "medium"
       }
     }
   },

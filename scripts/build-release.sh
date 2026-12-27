@@ -14,7 +14,7 @@
 #   bash scripts/build-release.sh          # .aab  (Play'e yuklenen)
 #   bash scripts/build-release.sh --apk    # .apk  (cihazda deneme)
 #
-# Ayrinti: modules_doc/yayina-cikis-android.md §6
+# Ayrinti: modules_doc/yayina-cikis.md §6
 
 set -euo pipefail
 

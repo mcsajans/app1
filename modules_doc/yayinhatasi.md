@@ -386,7 +386,7 @@ Tasarım notları:
 Kod tarafı **tamamlandı** (mobil + backend + panel + site metni), henüz
 commit edilmedi ve canlıya dağıtılmadı. Teknik ayrıntı:
 `TEKNIK_DOKUMAN.md` §0.1, §22.12 (Takip Sistemi), §24 (Hesap Silme). Yayın
-adımları: `modules_doc/yayina-cikis-android.md`.
+adımları: `modules_doc/yayina-cikis.md`.
 
 ## Yapılanlar
 
@@ -423,14 +423,14 @@ sabit nötr set yerine kütüphaneden aranıyor.
 4. **Play Console formları** — Sağlık uygulamaları beyanı "sağlık özelliği
    yok"; kategori Ebeveynlik; Veri güvenliği'nden "Health info" çıkar;
    hesap silme URL'i `https://www.bebiqa.app/hesap-silme`; ret ekranından
-   yeniden gönder (`yayina-cikis-android.md` §8.1, §8.6, §8.7).
+   yeniden gönder (`yayina-cikis.md` §8.1, §8.6, §8.7).
 5. **Mağaza metinleri ve ekran görüntüleri** — hazır metinler
-   `yayina-cikis-android.md` §7.1; eski görsellerin hepsini sil, 1.0.1'den
+   `yayina-cikis.md` §7.1; eski görsellerin hepsini sil, 1.0.1'den
    yeniden çek (§7.2). `dist\surum-notlari.txt` hâlâ "ilaç ve aşı takibi"
    diyor — §7.4'teki metni kullan.
 6. **Site görselleri** — `C:\wamp64\www\bebektakip\src\site\assets\shots\ana-ekran.webp`
    ve `src\site\assets\bebiqa-og.jpg` hâlâ kaldırılan özellikleri gösteriyor;
    yeni ana ekrandan yeniden üret.
-7. **Yayın sonrası kontrol** — `yayina-cikis-android.md` §10 (yeniden onay
+7. **Yayın sonrası kontrol** — `yayina-cikis.md` §10 (yeniden onay
    penceresi, Takip Sistemi bildirimi, hesap silme, eski aşı kanalının
    yokluğu).

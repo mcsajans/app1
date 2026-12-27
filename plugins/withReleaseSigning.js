@@ -27,7 +27,7 @@ const { withAppBuildGradle } = require('expo/config-plugins');
  *
  * Özellikler tanımlı değilse imzalama debug anahtarına düşer (geliştirmede
  * `--variant release` denemeleri bozulmasın diye) ama Gradle uyarı basar.
- * Ayrıntı: ../modules_doc/yayina-cikis-android.md §5
+ * Ayrıntı: ../modules_doc/yayina-cikis.md §5
  *
  * Not: Groovy tek tırnaklı dizeleri bozmamak için aşağıdaki metinlerde
  * kesme işareti kullanılmaz.

@@ -20,7 +20,7 @@ uygulamalar (Medical) yalnızca kurumsal hesapla yayınlanabiliyor. Ürün kişi
 geliştirici hesabında kalıyor ve **"günlük bebek bakım rutini, beslenme, uyku
 ve aile planlama günlüğü"** olarak konumlanıyor. Analiz ve envanter:
 `modules_doc/yayinhatasi.md` §1–§6; yayın adımları:
-`modules_doc/yayina-cikis-android.md`.
+`modules_doc/yayina-cikis.md`.
 
 **Kaldırılanlar (gizlenmedi, silindi — uygulama, API, veritabanı):**
 
@@ -3586,6 +3586,26 @@ Gerekçe (şartname §2.2.4): bir bildirim sesi internet kesintisinde de,
 uygulama soğuk başlarken de anında çalmak zorundadır. Adresten indirilen bir
 ses, ebeveynin en çok ihtiyaç duyduğu anda sessiz kalırdı.
 
+**Pakete tek kopya girer (1.0.2).** Uygulama içi çalma Android'de
+`require()` kullanmaz; `src/core/notifications/soundAssets.android.ts`
+`res/raw` kopyasına adıyla başvurur (`{ uri: 'bildirim5' }` — `expo-audio`
+şemasız URI'yi ham kaynak adı sayar). `require()` edilseydi Metro aynı
+dosyayı `res/raw/assets_notification_bildirimN.mp3` olarak bir kez daha
+gömüyordu. iOS `soundAssets.ts` ile `require()` kullanmaya devam eder. Yeni
+ses eklerken dört yer birlikte güncellenir: `app.json` → `sounds`,
+`soundAssets.ts`, `soundAssets.android.ts` ve iOS `.wav` kopyası (aşağıda).
+Dosyalar 128 kbps MP3'tür; `bildirim4.mp3` hiçbir olaya bağlı olmadığı için
+pakete girmez.
+
+**iOS bildirimleri `.wav` çalar.** `UNNotificationSound` `.mp3` desteklemez
+(yalnızca wav/aiff/caf; verilirse varsayılan ses çalar). Her sesin
+`assets/notification/ios/bildirimN.wav` kopyası (22,05 kHz mono 16 bit PCM,
+ffmpeg ile `.mp3`'ten) `plugins/withIosNotificationSounds.js` ile **yalnızca
+iOS** paketine eklenir — `sounds` dizisine konsaydı Android'de
+`res/raw/bildirimN` adı çakışırdı. Bildirim içeriğine verilen ad
+`soundCatalog.ts` → `osSoundFile()` ile platforma göre `.wav`/`.mp3` olur.
+Uygulama içi çalma (`expo-audio`) iOS'ta da `.mp3`'ü kullanır.
+
 #### Kanal kimliklerinde `_v2` eki
 
 Android'de bir kanalın **sesi ve önemi oluşturulduktan sonra uygulama
@@ -5331,7 +5351,7 @@ alanları ve veri kayıtları".
   örneklerde sağlık çağrışımlı alan adı (ölçüm, doz…) gösterilmez.
 - Yer tutucu ve örneklerde yalnızca nötr ifadeler: "Ör. Diş çıkarma, Kreş
   hazırlığı", "Ör. İlk adım". Mağaza metni ve ekran görüntüleri için de
-  aynı kural (`modules_doc/yayina-cikis-android.md` §7).
+  aynı kural (`modules_doc/yayina-cikis.md` §7).
 - Sağlık ikonları **iki yerde** engellenir — bkz. aşağıda "İkon seçici".
 
 #### Veri modeli
@@ -5945,11 +5965,28 @@ Kür ve doz kayıtları (`medications`, `medication_doses`, göç 023, uçlar
 şekilde 22.12'deki Aşı Takibi ve 22.12.1 "eksik aşı hatırlatması"
 (`POST /vaccines/remind-missing`) da kaldırıldı.
 
-## 22.17 Yayın (Android) — nereye bakılır
+## 22.17 Yayın (Android + iOS) — nereye bakılır
 
-Yayın adımlarının tamamı **`modules_doc/yayina-cikis-android.md`** dosyasında:
-sunucu göçleri, panel ayarları, EAS derlemesi, Play Console beyanları ve
-yayın sonrası kontrol listesi.
+Yayın adımlarının tamamı **`modules_doc/yayina-cikis.md`** dosyasında
+(Android + iOS tek dosya): sunucu göçleri, panel ayarları, Android yerel
+derlemesi ve Play Console beyanları (§4–§11), iOS EAS derlemesi, App Store
+Connect, TestFlight ve inceleme (§12), yayın sonrası kontrol listeleri.
+
+**iOS (1.0.2):** derleme Expo bulutunda (EAS Build, `owner: mcsajans`,
+`npx eas-cli@latest build -p ios --profile production`). `ios/` dizini
+Windows'ta üretilemez, EAS üretir. iOS'a özel yapılandırma `app.json`'da:
+`supportsTablet: false`, Türkçe kamera/fotoğraf/mikrofon/takvim/ATT
+metinleri, `UIBackgroundModes: audio` (ninni), `ios.privacyManifests`
+(UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1) ve
+`.wav` bildirim sesleri (§12, bildirim sesleri bölümü). `buildNumber`
+EAS'te `autoIncrement` ile artar (`appVersionSource: local` → `app.json`'a
+yazılır, commit edilir).
+
+**Reklam (Android + iOS, 1.0.2):** AdMob yeni hesap (`pub-5141136687577171`);
+iOS App ID `ca-app-pub-5141136687577171~5885124677` ve ATT metni `app.json`'da.
+Panelde iOS birimi yoksa iOS'ta reklam başlamaz (`platformHasUnits()`). Reklamsızlık satırı ve
+Google Play notları iOS'ta çizilmez (`purchases/types.ts` →
+`REMOVE_ADS_AVAILABLE`). Durum: `yayina-cikis.md` §13. EAS `projectId`: `6654a1b0-f281-46b9-bc2d-fd034f5faec0`.
 
 Kodu ilgilendiren iki nokta burada kalsın:
 

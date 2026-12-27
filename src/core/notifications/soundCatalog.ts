@@ -14,7 +14,7 @@
  * Dosyalar iki ayrı yoldan çalıyor ve ikisi de aynı listeden besleniyor:
  *
  *  1. **Uygulama ayaktayken** — `alertSound.ts`, `expo-audio` ile
- *     `require()` edilmiş yerel varlığı çalar ve **tekrar sayısını** uygular.
+ *     yerel varlığı (`soundAssets.ts`; Android'de `res/raw` kopyası) çalar ve **tekrar sayısını** uygular.
  *  2. **İşletim sistemi bildirimi olarak** — `scheduler.ts`, Android kanalına
  *     ve bildirim içeriğine dosya **adını** verir. Dosyalar
  *     `app.json` → `expo-notifications` → `sounds` dizisi sayesinde
@@ -27,6 +27,22 @@
  * > kapalıyken tek çalma olur; kullanıcı uygulamayı açtığında geri kalan
  * > uyarılar ekranda zaten duruyor.
  */
+
+import type { AudioSource } from 'expo-audio';
+import { Platform } from 'react-native';
+
+import { SOUND_SOURCES, type SoundFile } from './soundAssets';
+
+/**
+ * İşletim sistemi bildirimine verilecek dosya adı.
+ *
+ * iOS bildirimleri `.mp3` çalmaz (yalnızca wav/aiff/caf); orada
+ * `plugins/withIosNotificationSounds.js`'in pakete koyduğu `.wav` kopyası
+ * istenir. Android kanalları `sounds` dizisindeki `.mp3`'ü kullanır.
+ */
+function osSoundFile(name: SoundFile): string {
+  return Platform.OS === 'ios' ? `${name}.wav` : `${name}.mp3`;
+}
 
 /** Hangi olay hangi sesi çalar. */
 export type AlertKind =
@@ -47,18 +63,17 @@ export type AlertKind =
 
 export type AlertSpec = {
   /**
-   * `require()` edilmiş yerel varlık — uygulama içi çalma bunu kullanır.
-   *
-   * Metro `require`'ı derleme sırasında çözüyor, bu yüzden yol **sabit
-   * olmak zorunda**: değişkenle kurulmuş bir yol paketlenmez ve çalışma
-   * anında bulunamaz.
+   * Uygulama içi çalmanın kaynağı (`soundAssets.ts` / `.android.ts`).
+   * iOS'ta `require()` edilmiş varlık; Android'de `res/raw`'daki bildirim
+   * kopyasının adı — aynı dosya pakete iki kez girmesin diye.
    */
-  asset: number;
+  asset: AudioSource;
   /**
    * İşletim sistemi bildirimi için dosya **adı** (yol değil).
    *
    * Expo belgesi bunu açıkça söylüyor: `sounds` dizisine eklenen dosyaya
-   * yalnızca temel adıyla başvurulur.
+   * yalnızca temel adıyla başvurulur. Uzantı platforma göre değişir —
+   * `osSoundFile()`.
    */
   file: string;
   /** Şartnamedeki tekrar sayısı (§2.1). */
@@ -69,38 +84,38 @@ export type AlertSpec = {
 
 export const ALERTS: Readonly<Record<AlertKind, AlertSpec>> = {
   inbox: {
-    asset: require('../../../assets/notification/bildirim8.mp3'),
-    file: 'bildirim8.mp3',
+    asset: SOUND_SOURCES.bildirim8,
+    file: osSoundFile('bildirim8'),
     repeat: 2,
     label: 'Bildirim menüsü',
   },
   feedingTick: {
-    asset: require('../../../assets/notification/bildirim3.mp3'),
-    file: 'bildirim3.mp3',
+    asset: SOUND_SOURCES.bildirim3,
+    file: osSoundFile('bildirim3'),
     repeat: 1,
     label: 'Beslenme sayacı',
   },
   sleepTick: {
-    asset: require('../../../assets/notification/bildirim1.mp3'),
-    file: 'bildirim1.mp3',
+    asset: SOUND_SOURCES.bildirim1,
+    file: osSoundFile('bildirim1'),
     repeat: 1,
     label: 'Uyku sayacı',
   },
   reminder: {
-    asset: require('../../../assets/notification/bildirim2.mp3'),
-    file: 'bildirim2.mp3',
+    asset: SOUND_SOURCES.bildirim2,
+    file: osSoundFile('bildirim2'),
     repeat: 4,
     label: 'Hatırlatıcı',
   },
   taskDue: {
-    asset: require('../../../assets/notification/bildirim5.mp3'),
-    file: 'bildirim5.mp3',
+    asset: SOUND_SOURCES.bildirim5,
+    file: osSoundFile('bildirim5'),
     repeat: 4,
     label: 'Görev zamanı',
   },
   taskOverdue: {
-    asset: require('../../../assets/notification/bildirim6.mp3'),
-    file: 'bildirim6.mp3',
+    asset: SOUND_SOURCES.bildirim6,
+    file: osSoundFile('bildirim6'),
     repeat: 4,
     label: 'Gecikmiş görev',
   },
@@ -110,19 +125,19 @@ export const ALERTS: Readonly<Record<AlertKind, AlertSpec>> = {
    * `bildirim7` (3,1 sn) zaten paketli ve boştaydı — yeni derleme gerekmez.
    */
   tracker: {
-    asset: require('../../../assets/notification/bildirim7.mp3'),
-    file: 'bildirim7.mp3',
+    asset: SOUND_SOURCES.bildirim7,
+    file: osSoundFile('bildirim7'),
     repeat: 3,
     label: 'Takip hatırlatması',
   },
 };
 
 /*
- * `bildirim4.mp3` kütüphanede duruyor ama şartnamenin §2.1 tablosunda
- * karşılığı yok — hiçbir olaya bağlı değil (`bildirim7` Takip Sistemi'ne
- * atandı). Dosya bilinçli olarak
- * paketleniyor (`app.json` → `sounds`): bir olaya atanması gerektiğinde
- * yeniden derleme gerekmesin. Kullanılmadığı sürece sessiz kalır.
+ * `bildirim4.mp3` (1.0.0'daki aşı uyarısı) hiçbir olaya bağlı olmadığı için
+ * 1.0.2'den beri pakete **girmiyor** (`app.json` → `sounds`'tan çıkarıldı,
+ * ~0,23 MB). Dosya `assets/notification`'da duruyor; bir olaya atanırsa
+ * `sounds` dizisine ve `soundAssets*.ts`'e eklenmeli (yeni derleme gerekir —
+ * zaten her sürüm yeni derlemedir).
  */
 
 /** Periyodik sayaç sesleri — şartnamedeki aralıklar (§2.1). */

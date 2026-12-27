@@ -2,17 +2,40 @@
   "expo": {
     "name": "Bebiqa",
     "slug": "bebiqa",
+    "owner": "mcsajans",
     "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FAFBFD",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.bebiqa.app",
       "buildNumber": "2",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -51,7 +74,13 @@
       "./plugins/withCmakeObjectPathMax",
       "./plugins/withReleaseSigning",
       "expo-secure-store",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bebiqa ses kaydı yapmaz ve mikrofon izni istemez. Bu açıklama, ninni çalan ses kütüphanesinin sistem gereği taşıdığı bir beyandır.",
+          "enableBackgroundPlayback": true
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -63,7 +92,6 @@
             "./assets/notification/bildirim1.mp3",
             "./assets/notification/bildirim2.mp3",
             "./assets/notification/bildirim3.mp3",
-            "./assets/notification/bildirim4.mp3",
             "./assets/notification/bildirim5.mp3",
             "./assets/notification/bildirim6.mp3",
             "./assets/notification/bildirim7.mp3",
@@ -71,6 +99,7 @@
           ]
         }
       ],
+      "./plugins/withIosNotificationSounds",
       "@react-native-community/datetimepicker",
       [
         "expo-calendar",
@@ -83,7 +112,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Bebiqa, bebeğinin profil fotoğrafını seçebilmek için fotoğraflarına erişmek istiyor."
+          "photosPermission": "Bebiqa, bebeğinin profil fotoğrafını seçebilmek için fotoğraflarına erişmek istiyor.",
+          "cameraPermission": "Bebiqa, bebeğinin profil fotoğrafını çekebilmek için kameraya erişmek istiyor.",
+          "microphonePermission": "Bebiqa ses kaydı yapmaz ve mikrofon izni istemez. Bu açıklama, ninni çalan ses kütüphanesinin sistem gereği taşıdığı bir beyandır."
         }
       ],
       "@react-native-vector-icons/material-design-icons",
@@ -92,7 +123,7 @@
         "react-native-google-mobile-ads",
         {
           "androidAppId": "ca-app-pub-5141136687577171~4536223259",
-          "iosAppId": "ca-app-pub-5725375603513107~8460849374",
+          "iosAppId": "ca-app-pub-5141136687577171~5885124677",
           "skAdNetworkItems": [
             "cstr6suwn9.skadnetwork",
             "4fzdc2evr5.skadnetwork",
@@ -158,12 +189,18 @@
         "expo-build-properties",
         {
           "android": {
+            "enableMinifyInReleaseBuilds": true,
             "extraProguardRules": "# Room'un urettigi *_Impl siniflari yalnizca yansimayla olusturulur.\n# androidx.room'un kendi kurali (-keep class * extends androidx.room.RoomDatabase)\n# uye belirtimi icermedigi icin R8 sinifi birakip <init>() kurucusunu siliyor;\n# WorkManager (AdMob/expo-notifications uzerinden geliyor) acilista WorkDatabase'i\n# olusturamayip uygulamayi cokertiyor. Kurucuyu acikca koruyoruz.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-dontwarn androidx.room.paging.**"
           }
         }
       ],
       "expo-status-bar",
       "expo-iap"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6654a1b0-f281-46b9-bc2d-fd034f5faec0"
+      }
+    }
   }
 }

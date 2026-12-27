@@ -9,6 +9,7 @@ import { useAuthStore } from '../core/auth/useAuthStore';
 import { APP_NAME, APP_VERSION } from '../core/config';
 import { navigateTo, type RootStackParamList } from '../core/navigation/navigationRef';
 import { useBabyStore } from '../core/stores/useBabyStore';
+import { REMOVE_ADS_AVAILABLE } from '../core/purchases/types';
 import { useEntitlementStore } from '../core/purchases/useEntitlementStore';
 import { Icon, type IconName } from './Icon';
 import { colors, radius, spacing, typography } from '../core/theme';
@@ -54,7 +55,8 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
    */
   const adsPageEnabled = useEntitlementStore((st) => st.product.page_enabled);
   const adsRemoved = useEntitlementStore((st) => st.adsRemoved());
-  const showRemoveAds = adsPageEnabled || adsRemoved;
+  // iOS'ta satır hiç yok: StoreKit kurulana kadar Apple reddi riski (REMOVE_ADS_AVAILABLE).
+  const showRemoveAds = REMOVE_ADS_AVAILABLE && (adsPageEnabled || adsRemoved);
   const [signingOut, setSigningOut] = useState(false);
 
   /*

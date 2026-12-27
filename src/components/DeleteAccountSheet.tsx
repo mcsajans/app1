@@ -6,7 +6,7 @@ import { Icon } from './Icon';
 import { Button, ButtonRow, Field, FormError } from './ui';
 import { ApiError, errorText } from '../core/api/client';
 import { deleteMyAccount } from '../core/auth/accountDeletion';
-import { PLAY_SUBSCRIPTIONS_URL } from '../core/purchases/types';
+import { PLAY_SUBSCRIPTIONS_URL, REMOVE_ADS_AVAILABLE } from '../core/purchases/types';
 import { useEntitlementStore } from '../core/purchases/useEntitlementStore';
 import { useBabyStore } from '../core/stores/useBabyStore';
 import type { Baby } from '../core/types';
@@ -140,7 +140,8 @@ export function DeleteAccountSheet({ visible, onClose }: { visible: boolean; onC
             onPress={() => void Linking.openURL(PLAY_SUBSCRIPTIONS_URL)}
           />
         </View>
-      ) : (
+      ) : !REMOVE_ADS_AVAILABLE ? null : (
+        // iOS'ta Google Play anılmaz (Guideline 2.3.10) — REMOVE_ADS_AVAILABLE.
         <Text style={s.keep}>
           Reklamsız abonelik aldıysan Google Play aboneliği hesapla birlikte iptal olmaz;
           Google Play &gt; Ödemeler ve abonelikler bölümünden iptal etmelisin.

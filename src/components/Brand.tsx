@@ -12,7 +12,7 @@ import { colors } from '../core/theme';
  * değil). Ağ beklemeden çizilir.
  */
 const APP_LOGO = require('../../assets/logo.png');
-/** Dosyanın kendi en-boy oranı (1650x416); çözümleyici boş dönerse yedeği. */
+/** Dosyanın kendi en-boy oranı (952x240, kaynak 1650x416 ile aynı); çözümleyici boş dönerse yedeği. */
 const APP_LOGO_ASSET = Image.resolveAssetSource(APP_LOGO) as
   | { width?: number; height?: number }
   | undefined;

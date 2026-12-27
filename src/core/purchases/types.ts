@@ -5,6 +5,27 @@
  * Sunucu karşılığı: `C:\wamp64\www\bebektakip\src\lib\entitlements.ts`.
  */
 
+import { Platform } from 'react-native';
+
+/**
+ * Reklamsızlık bu platformda satılıyor/anılıyor mu.
+ *
+ * **iOS'ta kapalı** (`yayina-cikis.md` §13): satış yalnızca Google Play
+ * Billing ile kurulu, StoreKit ürünü ve makbuz doğrulaması yok
+ * (`reklam-kaldirma.md` §10 adım 13). Panelin `page_enabled` anahtarı
+ * platform ayırmadığı için Android'de satış açıldığında iOS'ta da
+ * "Reklamları Kaldır" teklifi görünür ve Apple, Uygulama İçi Satın Alma
+ * dışındaki satın alma teklifini (Guideline 3.1.1) ve başka platform
+ * mağazasına yönlendirmeyi (2.3.10) reddeder. iOS'ta hesap panelindeki
+ * satır ve hesap silme penceresindeki Google Play notu bu yüzden çizilmez.
+ *
+ * Panelden elle reklamsızlık hakkı verilmiş iOS kullanıcısı reklam görmez
+ * (bastırma `adsSuppressed()` platformdan bağımsız) — yalnızca satırı yok.
+ *
+ * StoreKit akışı yazıldığında bu sabit kaldırılır.
+ */
+export const REMOVE_ADS_AVAILABLE = Platform.OS !== 'ios';
+
 /**
  * Play'de aboneliğin yönetildiği sayfa; uygulama içinden erişim ZORUNLU
  * (reklam-kaldirma.md §6.3). Reklamları Kaldır ekranı ve hesap silme

@@ -1,14 +1,54 @@
-# Android Yayın Rehberi — adım adım
+# Yayına Çıkış Rehberi — Android + iOS, adım adım
 
 Bu dosya **senin yapacağın** işleri sırayla anlatır. Kod ve yapılandırma
-tarafı hazır; aşağıdaki adımların çoğu hesap, panel ve Play Console işi —
-kodla yapılamayan, yapılmaması gereken şeyler.
+tarafı hazır; aşağıdaki adımların çoğu hesap, panel, Play Console ve App
+Store Connect işi — kodla yapılamayan, yapılmaması gereken şeyler.
 
-Son güncelleme: 2026-12-11 (**1.0.1**) · Hedef: **yalnızca Android** (iOS bu turda yok).
+Son güncelleme: 2026-12-27 (**1.0.2**) · Hedef: **Android + iOS**.
+
+Bu dosya eski `yayina-cikis-android.md` ile `expo-ios-build.md`'nin
+birleşimidir; ikisinin yerine geçer.
+
+### Nasıl okunur
+
+| Bölüm | Kapsam | Platform |
+|---|---|---|
+| §0 | Kod tarafında hazır olanlar ve tarihçe | Android (iOS'unki §12.1) |
+| §1 | Sunucu (API), göçler, `.env`, yasal sayfalar, panel | **Ortak — önce burası** |
+| §2 | Depoyu commit etme | Ortak |
+| §3 | Sürüm numaraları | Ortak (iki platform aynı `version`) |
+| §4 – §11 | Yerel derleme, imza, Play Console, beyanlar, yükleme, kontrol, hatalar | **Android** |
+| §12 | EAS ile bulutta derleme, App Store Connect, TestFlight, inceleme | **iOS** |
+
+İki platform **ayrı yoldan** derlenir:
+
+| | Android | iOS |
+|---|---|---|
+| Nerede derlenir | Bu makinede (Gradle, `npm run build:android`) | Expo bulutunda (**EAS Build**, `mcsajans` hesabı) |
+| Neden | Keystore ve doğrulama betiği yerelde; EAS gerekmiyor | Windows'ta Xcode yok; iOS yalnızca macOS'ta derlenir |
+| Sürüm kodu | `versionCode` — `app.json`'da **elle** | `buildNumber` — EAS **kendisi artırır** (`autoIncrement`) |
+| API adresi nereden | `scripts/build-release.sh` (§6) | `eas.json` → `build.production.env` (§12.6) |
+| Mağaza | Google Play Console | App Store Connect + TestFlight |
+
+Ortak kural: **mağaza metinleri, ekran görüntüleri ve beyanlar iki
+platformda aynı konumlandırmayı taşır** — "günlük bebek bakım rutini ve aile
+planlama günlüğü"; sağlık/tıbbi çağrışım yok (`AGENTS.md`,
+`modules_doc/yayinhatasi.md`).
 
 ---
 
 ## 0. Hazır olanlar (kod tarafı)
+
+### 1.0.2 (27 Aralık 2026)
+
+| Konu | Durum |
+|------|-------|
+| `app.json` → `version` **1.0.2**, `versionCode` **7**, iOS `buildNumber` 2 | ✅ |
+| Bildirim sesleri küçültüldü; Android'de pakete tek kopya girer (`soundAssets.android.ts`) | ✅ |
+| `bildirim4.mp3` pakete girmiyor (hiçbir olaya bağlı değil) | ✅ |
+| R8 küçültme açık (`enableMinifyInReleaseBuilds`) | ✅ |
+| **iOS yapılandırması tamamlandı** — ayrıntı §12.1 | ✅ |
+| **Reklam (Android + iOS)** — AdMob yeni hesap (`pub-5141136687577171`), iki platformun App ID'si `app.json`'da, ATT metni tanımlı; ayrıntı §13 | ✅ |
 
 ### 1.0.1 — sağlık özellikleri kaldırıldı (11 Aralık 2026)
 
@@ -263,6 +303,11 @@ yeniden çalıştırmak panelden yapılan düzeltmeleri ezer.
 
 ### 1.4 Yönetim paneli — `/admin/ads`
 
+> **Canlı panel ≠ yerel panel.** 27 Aralık 2026'da iOS App ID/birimleri
+> yalnızca **yerel** panelde girili; canlı `/api/v1/ads/config` iOS
+> birimlerini `null` döndürüyor. Canlı panelde aynı alanları doldur —
+> iOS birimi boşken iOS'ta reklam hiç başlamaz (`platformHasUnits`).
+
 1. **AdMob App ID**'ler girili mi kontrol et (Android zorunlu).
 2. **Geçiş reklamı** ve **banner** birim kimliklerini gir — ikisi AdMob'da
    **ayrı birimlerdir**, birini diğerine yazmak sessizce "no fill" üretir.
@@ -276,6 +321,13 @@ yeniden çalıştırmak panelden yapılan düzeltmeleri ezer.
 6. **Kendi cihazlarını test cihazı olarak ekle** (panelde "test cihazları").
    Kendi reklamına tıklamak AdMob hesabının kalıcı kapatılma sebebidir.
 7. Frekans sınırı ve oturum tavanını gözden geçir (şu an 3 dk / 5).
+8. **iOS alanları**: iOS App ID (`ca-app-pub-5141136687577171~5885124677`),
+   iOS geçiş ve banner birim kimlikleri, `ios_bundle_id` = `com.bebiqa.app`,
+   ATT izin metni (§13'teki metin, `app.json` ile **birebir** aynı). iOS birimleri
+   AdMob'da **iOS uygulaması altında ayrıca** oluşturulur; Android
+   kimliğini iOS alanına yazmak "no fill" üretir. iOS App ID ve ATT metni
+   derleme zamanı değeridir — panelde değişirse `app.json`'a da yazılıp
+   yeni iOS derlemesi alınmalı (§12.2).
 
 ### 1.5 Yönetim paneli — `/admin/modules`
 
@@ -288,9 +340,11 @@ Aşı/ilaç/gelişim satırları artık listede yok — panelden geri açılamaz
 
 ## 2. Depoyu commit et
 
-Derleme **yerel çalışma ağacından** alınıyor (EAS kullanılmıyor), yani commit
-etmek derlemenin içeriğini değiştirmez. Yine de yayınlanan paketin hangi
-koddan çıktığını sonradan bulabilmek için derlemeden önce commit et.
+Android derlemesi **yerel çalışma ağacından** alınıyor, yani commit etmek
+derlemenin içeriğini değiştirmez. iOS derlemesinde EAS da çalışma ağacını
+(commit edilmemiş değişiklikler dahil, `.gitignore`'dakiler hariç) buluta
+yükler. Yine de yayınlanan paketin hangi koddan çıktığını sonradan
+bulabilmek için derlemeden önce commit et.
 
 ```bash
 cd C:\bebektakip
@@ -306,20 +360,28 @@ değişiklikleri de commit et ve sunucuya dağıt.
 
 ## 3. Sürüm numarası
 
-**1.0.1 için hazır değerler** (`app.json`, 11 Aralık 2026):
+**Güncel değerler** (`app.json`, 27 Aralık 2026):
 
 | Alan | Değer |
 |---|---|
-| `expo.version` | **1.0.1** |
-| `expo.android.versionCode` | **5** |
-| `expo.ios.buildNumber` | **2** (iOS bu turda yok, yalnızca tutarlılık) |
-| Play'deki sürüm adı | `1.0.1 (5)` |
-| Derleme çıktısının kopyası | `dist\bebiqa-1.0.1-vc5.aab` |
+| `expo.version` | **1.0.2** (iki platformda mağazada görünen sürüm) |
+| `expo.android.versionCode` | **7** |
+| `expo.ios.buildNumber` | **2** (EAS derlemede artırır — §12.6) |
+| Play'deki sürüm adı | `1.0.2 (7)` |
+| Derleme çıktısının kopyası | `dist\bebiqa-1.0.2-vc7.aab` |
 
-Değerler zaten yazılı; `expo prebuild --clean` ile `android/`'e taşı (§4).
+Aşağıdaki §9 örnekleri 1.0.1 (`vc5`) döneminden kalma; kalıp aynı, numarayı
+güncel değerle değiştir.
+
+Android değerlerini `expo prebuild --clean` ile `android/`'e taşı (§4).
 
 - `app.json` → `expo.version`: mağazada görünen sürüm. Her yeni yayında
-  elle artır.
+  elle artır. Android ve iOS aynı `version`'ı taşır.
+- `expo.ios.buildNumber`: aynı `version` içinde her App Store Connect
+  yüklemesinde bir öncekinden büyük olmalı. `eas.json` →
+  `production.autoIncrement` + `appVersionSource: "local"` sayesinde EAS
+  derleme başlarken `app.json`'daki değeri **kendisi** artırır ve dosyaya
+  yazar — derlemeden sonra `app.json` değişikliğini commit et.
 - `expo.android.versionCode`: 1.0.0 döneminde 26 Kasım'da 1'den 2'ye, sonra
   2'den 3'e, ardından `READ_MEDIA_IMAGES` kaldırıldığı için 3'ten 4'e
   çıkarıldı (bkz. §0). İkinci artış zorunluydu: Play, 2'yi kabul etmeyip
@@ -336,7 +398,7 @@ Değerler zaten yazılı; `expo prebuild --clean` ile `android/`'e taşı (§4).
 
 ---
 
-## 4. Yerel derleme ortamı
+## 4. Android — yerel derleme ortamı
 
 Bu proje **buluta derletmiyor**; `.aab` bu makinede üretiliyor. EAS hesabı
 gerekmez. Gereken ikisi zaten kurulu:
@@ -367,7 +429,7 @@ eklentilerine girer (bkz. `plugins/withReleaseSigning.js`).
 
 ---
 
-## 5. İmza anahtarı (keystore)
+## 5. Android — imza anahtarı (keystore)
 
 Play'e yüklenen her sürüm aynı anahtarla imzalanmalı. Anahtar **bir kez**
 oluşturuldu, tekrar oluşturma:
@@ -418,7 +480,7 @@ ama bu günler süren bir süreçtir.
 
 ---
 
-## 6. Derleme
+## 6. Android — derleme
 
 Önce yerel kontroller (hepsi temiz olmalı):
 
@@ -500,7 +562,7 @@ sorun yok).
 
 ---
 
-## 7. Play Console — uygulama kaydı
+## 7. Android — Play Console uygulama kaydı
 
 1. [play.google.com/console](https://play.google.com/console) → **Uygulama
    oluştur**: ad "Bebiqa", dil Türkçe, tür **Uygulama**, **Ücretsiz**.
@@ -656,7 +718,7 @@ Bebiqa 1.0.1
 
 ---
 
-## 8. Play Console — beyanlar (en çok takılan yer)
+## 8. Android — Play Console beyanları (en çok takılan yer)
 
 ### 8.1 Veri güvenliği (Data safety)
 
@@ -699,6 +761,15 @@ Notlar:
 ### 8.2 Reklamlar
 
 "Uygulamanız reklam içeriyor mu?" → **Evet**.
+
+**Reklam kimliği (Advertising ID) beyanı:** "Uygulamanız reklam kimliği
+kullanıyor mu?" → **Evet**, amaç **Reklamcılık veya pazarlama**. `AD_ID`
+izni AdMob ile pakete giriyor; doğrulama:
+
+```bash
+# 1 (veya daha fazla) bekleniyor
+unzip -p dist/bebiqa-1.0.2-vc7.aab base/manifest/AndroidManifest.xml | grep -c AD_ID
+```
 
 ### 8.3 İçerik derecelendirmesi
 
@@ -823,7 +894,7 @@ kayıtları, satın alma kayıtları ve tek bir denetim satırı.
 
 ---
 
-## 9. Yükleme ve yayın
+## 9. Android — yükleme ve yayın
 
 Play, 13 Kasım 2023'ten sonra açılmış **bireysel** geliştirici hesapları için
 üretimden önce **kapalı test** şartı koyuyor: en az **12 test kullanıcısı**,
@@ -924,17 +995,17 @@ katılım (opt-in) bağlantısını 12 kişiye yolla. Kişilerin bağlantıdan
 katılıp uygulamayı **kurması** gerekir; yalnızca listede e-posta olması
 sayılmaz ve 14 günlük sayaç katılımla başlar.
 
-## 10. Yayın sonrası kontrol listesi
+## 10. Android — yayın sonrası kontrol listesi
 
 - [ ] Mağazadan kurduğun sürümde **giriş** ve **bir kayıt** çalışıyor mu?
 - [ ] Ayarlar ekranındaki API adresi `https://www.bebiqa.app` mu?
 - [ ] Reklamlar **gerçek** mi (test rozeti yok)? Rozet varsa panelde test
       kimlikleri hâlâ açıktır.
 - [ ] Alt banner görünüyor ve ekranın altını daraltıyor mu?
-- [ ] `https://bebiqa.app/app-ads.txt` 200 dönüyor mu? AdMob
+- [ ] `https://www.bebiqa.app/app-ads.txt` 200 dönüyor mu? AdMob
       konsolunda "app-ads.txt bulundu" görünene kadar birkaç gün geçebilir.
-- [ ] Bildirimler çalışıyor mu (hatırlatıcı kur, 2 dakika sonrasına)?
 - [ ] AdMob konsolunda gösterim sayacı artıyor mu?
+- [ ] Bildirimler çalışıyor mu (hatırlatıcı kur, 2 dakika sonrasına)?
 
 **1.0.1'e özel:**
 
@@ -966,7 +1037,7 @@ sayılmaz ve 14 günlük sayaç katılımla başlar.
 
 ---
 
-## 11. Sık yapılan hatalar
+## 11. Android — sık yapılan hatalar
 
 | Hata | Sonuç |
 |------|-------|
@@ -986,9 +1057,449 @@ sayılmaz ve 14 günlük sayaç katılımla başlar.
 
 ---
 
-## 12. iOS (bu turda kapsam dışı)
 
-`app.json`'da bundle id, ATT metni ve SKAdNetwork listesi hazır ama bu
-makinede iOS derlenemiyor ve Apple Developer hesabı/sertifika süreci ayrı.
-iOS'a geçildiğinde bir macOS makinesinde Xcode derlemesi (ya da o aşamada
-bir EAS hesabı) ve App Store Connect adımları eklenecek.
+## 12. iOS — EAS Build ile derleme ve App Store yayını
+
+Mac yok, Xcode yok: iOS paketi (`.ipa`) **Expo bulutunda** (EAS Build,
+`mcsajans` organizasyonu) derlenir, App Store Connect'e **EAS Submit** ile
+gönderilir. Bu makinede yalnızca komut çalıştırılır.
+
+> Windows'ta `npx expo prebuild --platform ios` **çalışmaz** ("Skipping
+> generating the iOS native project files") — beklenen durum. `ios/`
+> dizinini EAS sunucusu kendi macOS makinesinde üretir; yerelde `ios/`
+> oluşturma, elle düzenleme (CNG, `AGENTS.md`).
+
+Kod tarafında senden beklenen bir şey yok; §12.2'deki iki karar ve §12.3'ten
+itibaren hesap/konsol işleri kalıyor.
+
+### 12.1 Hazır olanlar (kod tarafı, 27 Aralık 2026)
+
+| Konu | Nerede | Durum |
+|---|---|---|
+| Bundle Identifier `com.bebiqa.app` (Android paket adıyla aynı) | `app.json` → `ios.bundleIdentifier` | ✅ |
+| `owner: "mcsajans"` — proje kurumsal Expo hesabına bağlanır | `app.json` → `expo.owner` | ✅ |
+| `supportsTablet: false` — iPad ekran görüntüsü zorunluluğu yok (§12.2) | `app.json` → `ios` | ✅ |
+| Şifreleme beyanı (`ITSAppUsesNonExemptEncryption: false`) — her yüklemede "Export Compliance" sorusu çıkmaz | `ios.infoPlist` | ✅ |
+| **AdMob iOS** — yeni hesabın iOS App ID'si (`~5885124677`), SKAdNetwork listesi, ATT metni (`NSUserTrackingUsageDescription`) | `app.json` | ✅ (§13) |
+| **iOS reklam kapısı** — panelde iOS birimi yoksa iOS'ta reklam başlamaz | `useAdSettingsStore.ts` → `platformHasUnits()` | ✅ |
+| **Reklamları Kaldır iOS'ta gizli** — hesap panelindeki satır ve hesap silmedeki Google Play notu iOS'ta çizilmez | `purchases/types.ts` → `REMOVE_ADS_AVAILABLE` | ✅ (yeni) |
+| Kamera izni metni (Türkçe) — bebek profil fotoğrafı çekme (`BabyForm.tsx` kamerayı açıyor; metin yoksa iOS uygulamayı **çökertir**) | `expo-image-picker` → `cameraPermission` | ✅ (yeni) |
+| Fotoğraf izni metni (Türkçe) | `expo-image-picker` → `photosPermission` | ✅ |
+| Mikrofon açıklaması (Türkçe) — uygulama ses **kaydetmez**, izni hiç istemez; ama ses kütüphaneleri kayıt API'sine bağlı olduğu için Apple'ın ikili taraması metni arar, yoksa yüklemeyi `ITMS-90683` ile reddeder | `expo-audio` + `expo-image-picker` → `microphonePermission` | ✅ (yeni) |
+| Takvim (iOS 17+ yalnızca yazma) izni metni | `expo-calendar` | ✅ |
+| Arka planda ninni çalma — `UIBackgroundModes: ["audio"]` (`useMusicStore.ts` → `shouldPlayInBackground: true`) | `expo-audio` → `enableBackgroundPlayback` | ✅ (yeni, açıkça) |
+| `remote-notification` arka plan modu **yok** — uzak (push) bildirim kullanılmıyor (`enableRemoteNotifications: false`); gereksiz mod inceleme sorusu doğurur | `expo-notifications` | ✅ |
+| **iOS bildirim sesleri `.wav`** — iOS bildirimleri `.mp3` çalmaz (yalnızca wav/aiff/caf); verilirse varsayılan sese düşer. `assets/notification/ios/bildirimN.wav` (22,05 kHz mono PCM, toplam ~0,8 MB) yalnızca iOS paketine eklenir; `soundCatalog.ts` → `osSoundFile()` iOS'ta `.wav`, Android'de `.mp3` adını verir | `plugins/withIosNotificationSounds.js` | ✅ (yeni) |
+| Apple gizlilik bildirimi (`PrivacyInfo.xcprivacy`) — React Native'in kullandığı "gerekçe isteyen" API'ler: UserDefaults `CA92.1`, dosya zaman damgası `C617.1`, sistem açılış süresi `35F9.1` (SDK'ların kendi bildirimleri ayrıca birleşir) | `app.json` → `ios.privacyManifests` | ✅ (yeni) |
+| `eas.json` → `production.ios.resourceClass: "medium"` (eski rehberdeki `m-medium` artık belgelerde yok) | `eas.json` | ✅ |
+| Üretim API adresi `https://www.bebiqa.app` — `eas.json` → `build.production.env`. `.env.local` `.gitignore`'da olduğu için EAS'e **yüklenmez**, yerel adres pakete sızamaz | `eas.json` | ✅ |
+| Android'e özel eklentiler (`withCmakeObjectPathMax`, `withReleaseSigning`) yalnızca `build.gradle`'a dokunur; iOS derlemesini etkilemez | `plugins/` | ✅ |
+| `npx tsc --noEmit`, `npx expo lint`, `npm test` | — | ✅ |
+
+**Henüz bulutta denenmedi:** iOS projesi Windows'ta üretilemediği için
+`withIosNotificationSounds` eklentisinin ve gizlilik bildiriminin gerçek
+doğrulaması **ilk EAS derlemesidir**. Derleme günlüğünde "Prebuild" adımı
+hatasız geçmeli; TestFlight sürümünde §12.11'deki ses kontrolünü yap.
+
+### 12.2 Kararlar
+
+1. **AdMob:** yeni hesaptaki (`pub-5141136687577171`) iOS uygulaması
+   kullanılır (`~5885124677`); eski hesabın iOS App ID'si
+   (`pub-5725…~8460849374`) **kullanılmaz**. ATT penceresi gösterilir.
+2. **iPad desteği:** `supportsTablet: false` seçildi. iPad'de uygulama
+   iPhone boyutunda (ölçekli) açılır ve App Store **iPad ekran görüntüsü
+   istemez**. İleride `true` yapılabilir; ama bir kez iPad destekli
+   yayınlanan uygulamadan iPad desteği **geri alınamaz** — o yüzden
+   başlangıç için güvenli taraf `false`.
+
+### 12.3 Hesaplar ve ön koşullar
+
+| Gereken | Not |
+|---|---|
+| **Apple Developer Program** üyeliği (yıllık 99 USD) | [developer.apple.com/programs](https://developer.apple.com/programs). Bireysel ya da kuruluş; satıcı adı App Store'da görünür. Kuruluş hesabı D-U-N-S ister. Bebiqa'nın konumu (günlük + aile planlama, tıbbi özellik yok) bireysel hesapla uyumlu |
+| Apple ID'de **iki adımlı doğrulama** açık | EAS ilk derlemede Apple ID + 2FA kodu ister |
+| **Expo hesabı** ve `mcsajans` organizasyonunda yetki | [expo.dev/accounts/mcsajans](https://expo.dev/accounts/mcsajans) |
+| Node.js | Kurulu. `eas-cli`'yi global kurmaya gerek yok, `npx eas-cli@latest` kullanılır (`AGENTS.md`) |
+| iOS **test cihazı** (iPhone) | TestFlight ile son deneme için |
+
+### 12.4 EAS'e giriş ve projeyi bağlama — **bir kez**
+
+Bu adımlar etkileşimli (şifre/2FA sorar); terminalde kendin çalıştır. Claude
+Code içinden çalıştıracaksan komutun başına `!` koy.
+
+```bash
+cd /c/bebektakip
+npx eas-cli@latest login          # Expo kullanıcı adı / şifre
+npx eas-cli@latest whoami         # mcsajans organizasyonu listede olmalı
+npx eas-cli@latest init           # projeyi oluşturur / bağlar
+```
+
+`init` sorduğunda hesap olarak **`mcsajans`**'ı seç, proje oluşturmaya
+**`y`** de. Sonuç: `app.json` → `expo.extra.eas.projectId` alanı eklenir
+(`owner` zaten `mcsajans`). Bu değişikliği **commit et** — `projectId`
+olmadan sonraki her komut projeyi yeniden sorar.
+
+```bash
+git add app.json
+git commit -m "EAS projectId (mcsajans)"
+```
+
+Expo panelinde `https://expo.dev/accounts/mcsajans/projects/bebiqa`
+görünmeli.
+
+> **Yapıldı (27 Aralık 2026):** `projectId` =
+> `6654a1b0-f281-46b9-bc2d-fd034f5faec0` (`app.json` → `extra.eas`), commit
+> edilmeli.
+
+### 12.5 App Store Connect'te uygulama kaydı
+
+1. [appstoreconnect.apple.com](https://appstoreconnect.apple.com) →
+   **Uygulamalar → + → Yeni Uygulama**:
+
+   | Alan | Değer |
+   |---|---|
+   | Platform | iOS |
+   | Ad | `Bebiqa: Bebek Bakım Günlüğü` (27/30) — ad App Store genelinde benzersiz olmalı; doluysa `Bebiqa - Bebek Bakım Günlüğü` dene |
+   | Birincil dil | Türkçe |
+   | Paket kimliği (Bundle ID) | `com.bebiqa.app` — listede yoksa önce [Identifiers](https://developer.apple.com/account/resources/identifiers/list) sayfasından kaydet ya da ilk `eas build`'in kaydetmesine izin ver (§12.6), sonra buraya dön |
+   | SKU | `bebiqa-ios` (yalnızca senin için iç kod) |
+   | Kullanıcı erişimi | Tam erişim |
+
+2. Oluşunca **Uygulama Bilgileri → Apple Kimliği** (10 haneli sayı,
+   `ascAppId`) değerini not et. İstersen `eas.json`'a yaz; `eas submit`
+   her seferinde sormaz:
+
+   ```json
+   "submit": {
+     "production": {
+       "ios": { "ascAppId": "1234567890" }
+     }
+   }
+   ```
+
+3. **Uygulama Bilgileri → Kategori:** birincil **Yaşam Tarzı**
+   (Lifestyle), ikincil **Verimlilik** (Productivity). **Tıp (Medical)** ve
+   **Sağlık ve Fitness** seçme — Play'deki "Ebeveynlik" kararıyla aynı
+   gerekçe (§8.6). **Çocuklar (Kids)** kategorisini de seçme: uygulamayı
+   ebeveyn kullanır; Kids kategorisi üçüncü taraf reklamı ve izlemeyi
+   fiilen yasaklar.
+4. **İçerik hakları:** üçüncü taraf içerik sorusu → ninni/beyaz gürültü
+   dosyalarının lisansına göre cevapla.
+5. **Yaş derecelendirmesi** anketi: şiddet, cinsellik, kumar, kontrolsüz
+   web erişimi yok → **4+**. Tıbbi/tedavi bilgisi sorusuna **Hayır**.
+
+### 12.6 İlk iOS derlemesi
+
+Önce yerel kontroller (hepsi temiz olmalı):
+
+```bash
+npx tsc --noEmit
+npx expo lint
+npm test
+npx expo-doctor
+```
+
+Sonra bulut derlemesi:
+
+```bash
+npx eas-cli@latest build --platform ios --profile production
+```
+
+İlk çalıştırmada sorular (hepsinde EAS'in yönetmesine izin ver):
+
+| Soru | Cevap |
+|---|---|
+| Apple hesabına giriş yapılsın mı? | **Yes** → Apple ID, şifre, 2FA kodu |
+| Takım (Team) | Developer Program üyeliğinin takımı |
+| Bundle ID kaydedilsin mi? (yoksa) | **Yes** |
+| Distribution Certificate oluşturulsun mu? | **Yes** — EAS üretir ve saklar |
+| Provisioning Profile oluşturulsun mu? | **Yes** |
+| Push Notifications anahtarı kurulsun mu? | **No** — uzak bildirim yok, yalnızca yerel bildirim |
+
+Sertifika ve profil Expo sunucusunda saklanır; sonraki derlemeler soru
+sormaz. Görmek/yenilemek için: `npx eas-cli@latest credentials -p ios`.
+Distribution Certificate bir yıl geçerlidir; süresi dolunca EAS yenilemeyi
+önerir (yayındaki uygulamayı etkilemez).
+
+Neler olur:
+
+- `buildNumber` EAS tarafından **artırılır** ve yerel `app.json`'a yazılır
+  (`appVersionSource: "local"` + `autoIncrement`). Derleme bitince
+  `git diff app.json` → `buildNumber` değişikliğini commit et.
+- Kuyruk + derleme genelde 15–30 dk (ücretsiz planda kuyruk daha uzun).
+  Durum: terminaldeki bağlantı ya da Expo panelinde **Builds**.
+- Derleme günlüğünde kontrol et:
+  - **Prebuild** adımı hatasız (`withIosNotificationSounds` burada çalışır,
+    `bildirimN.wav` dosyaları kopyalanır),
+  - ortam değişkenlerinde `EXPO_PUBLIC_API_URL=https://www.bebiqa.app`,
+  - `env: load .env.local` satırı **olmamalı** (dosya yüklenmiyor).
+
+**API adresi tuzağı iOS'ta yok, ama sebebini bil:** Android'de yerel derleme
+`.env.local`'i okuduğu için betik gerekiyordu (§6). EAS bulutta yalnızca
+depoya giren dosyaları görür; adres `eas.json` → `build.production.env`'den
+gelir. `eas.json`'daki bu satırı silme.
+
+#### İsteğe bağlı: simülatör / iç dağıtım derlemesi
+
+| Profil | Ne için |
+|---|---|
+| `preview-simulator` | `.app` — Mac'teki iOS Simülatörü için; Windows'ta işe yaramaz |
+| `preview` (`distribution: internal`) | Ad-hoc `.ipa`; cihazın UDID'si önceden kayıtlı olmalı (`npx eas-cli@latest device:create`) |
+
+Pratikte en kolay deneme yolu doğrudan **TestFlight** (§12.7–12.8): cihaz
+kaydı gerektirmez.
+
+### 12.7 App Store Connect'e gönderim (EAS Submit)
+
+```bash
+npx eas-cli@latest submit --platform ios --profile production --latest
+```
+
+- `--latest`: Expo'daki son iOS derlemesini seçer.
+- İlk gönderimde EAS bir **App Store Connect API anahtarı** oluşturmayı
+  önerir → **Yes** (Apple ID ile bir kez giriş). Anahtar Expo'da saklanır;
+  sonraki gönderimler 2FA istemez.
+- `ascAppId` `eas.json`'da yoksa uygulamayı listeden seçtirir.
+
+Tek komutla derle + gönder (sonraki sürümler için):
+
+```bash
+npx eas-cli@latest build --platform ios --profile production --auto-submit
+```
+
+Gönderimden sonra App Store Connect → **TestFlight** sekmesinde derleme
+önce "İşleniyor" (5–30 dk) görünür, sonra kullanılabilir olur. Apple
+e-postayla "ITMS-…" uyarısı gönderirse §12.12'ye bak.
+
+### 12.8 TestFlight
+
+| | Dahili test | Harici test |
+|---|---|---|
+| Kimler | App Store Connect kullanıcıları (en fazla 100) | E-posta ya da herkese açık bağlantı (en fazla 10.000) |
+| İnceleme | **Yok** — işlenince hemen kurulur | İlk sürümde **Beta App Review** (genelde < 1 gün) |
+| Süre | Derleme 90 gün geçerli | Aynı |
+
+1. TestFlight → **Dahili Test** → grup oluştur → kendini ekle.
+2. iPhone'a **TestFlight** uygulamasını kur, davetteki bağlantıdan Bebiqa'yı
+   kur.
+3. §12.11'deki kontrol listesini **canlı sunucuyla** yürüt.
+
+Play'deki "12 test kullanıcısı / 14 gün" şartının App Store'da karşılığı
+**yok** — TestFlight isteğe bağlıdır, doğrudan incelemeye gönderilebilir.
+
+### 12.9 App Store kaydı (mağaza sayfası)
+
+App Store Connect → uygulama → **iOS Uygulaması 1.0.2 → Sürüm hazırlama**.
+
+#### Metinler (Türkçe, yapıştırmaya hazır)
+
+**Ad** (30) — `Bebiqa: Bebek Bakım Günlüğü` (27)
+
+**Alt başlık** (30) — 29 karakter
+
+```text
+Beslenme, uyku ve bez günlüğü
+```
+
+**Promosyon metni** (170; sürüm gerektirmeden değiştirilebilir) — 129 karakter
+
+```text
+Emzirme, biberon, uyku ve bez kayıtlarını tek dokunuşla tut; tüm aileyle aynı günlüğü paylaş, kim neyi ne zaman yaptı anında gör.
+```
+
+**Açıklama** (4000) — Play'deki tam açıklamanın **aynısı**, §7.1. Aynı
+yasaklı kelime listesi geçerli (aşı, ilaç, sağlık, doktor, tıbbi, gelişim
+takibi, büyüme…).
+
+**Anahtar kelimeler** (100, virgülle, boşluksuz) — 96 karakter; sağlık
+çağrışımlı kelime **koyma**:
+
+```text
+emzirme,biberon,uyku,bez,bebek,günlük,ninni,mama,anne,baba,aile,rutin,sayaç,yenidoğan,planlayıcı
+```
+
+**Bu sürümdeki yenilikler** — ilk sürümde istenmez; sonraki sürümlerde Play
+sürüm notlarıyla aynı içerik (dil etiketi **olmadan**).
+
+| Alan | Değer |
+|---|---|
+| Destek URL'si | `https://www.bebiqa.app` (iletişim bilgisi görünür olmalı) |
+| Pazarlama URL'si | `https://www.bebiqa.app` |
+| Gizlilik politikası URL'si | `https://www.bebiqa.app/gizlilik-politikasi` |
+| Telif hakkı | `2026 MCS AJANS` |
+| Sürüm | `1.0.2` (`app.json` → `version` ile aynı olmalı) |
+
+#### Ekran görüntüleri
+
+| Boyut | Zorunlu mu | Piksel (dikey) |
+|---|---|---|
+| **iPhone 6,9"** | **Evet** (en az 1, en fazla 10; 3–6 önerilir) | 1320×2868 ya da 1290×2796 |
+| iPhone 6,5" | Hayır — verilmezse 6,9" ölçeklenir | 1284×2778 / 1242×2688 |
+| iPad | **Hayır** (`supportsTablet: false`) | — |
+
+İçerik ve sıra Play ile aynı (§7.2): ana ekran, emzirme sayacı, uyku,
+ninni, aile görevleri, Takip Sistemi. "Gösterilmeyecekler" listesi aynen
+geçerli. Mac olmadığı için görüntüleri **TestFlight sürümünden, gerçek
+iPhone'da** çek; 6,9" cihaz yoksa daha küçük iPhone'un görüntüsünü
+1290×2796 tuvale yerleştir (çerçeve/başlık eklenebilir, uygulamada olmayan
+özellik gösterilemez). Önizleme videosu isteğe bağlı.
+
+#### Uygulama İnceleme Bilgileri (**zorunlu** — giriş ekranı var)
+
+| Alan | Değer |
+|---|---|
+| Oturum açma gerekli | **Evet** |
+| Kullanıcı adı / şifre | Canlı sunucuda açılmış, örnek verili **demo hesabı** (Play için açtığınla aynı olabilir). İnceleme ekibi hesap silmeyi deneyebilir — silinirse yenisini aç |
+| İletişim | Ad, telefon, `info@bebiqa.app` |
+| Notlar | Aşağıdaki metin |
+
+```text
+Bebiqa bir bebek bakım günlüğü ve aile planlama uygulamasıdır; sağlık, tıbbi veya teşhis özelliği yoktur. Demo hesapta örnek bir bebek ve kayıtlar bulunur.
+- Arka plan ses modu (audio): Ninni & Müzik ekranında başlatılan ninni/beyaz gürültü, ekran kilitliyken ve uygulama arka plandayken çalmaya devam eder.
+- Bildirimler yalnızca yereldir (kullanıcının kurduğu hatırlatıcılar); uzak bildirim kullanılmaz.
+- Uygulama Google AdMob ile reklam gösterir. Kişiselleştirilmiş reklam için App Tracking Transparency izni, ilk reklam gösterilmeden önce sorulur; izin verilmezse reklamlar kişiselleştirilmeden gösterilir ve uygulama aynı şekilde çalışır. Uygulama içi satın alma yoktur.
+- Hesap silme: Ayarlar > Veriler > "Hesabımı sil".
+- Mikrofon kullanılmaz; açıklama metni ses kütüphanesinin sistem beyanı içindir.
+```
+
+### 12.10 Gizlilik — App Privacy etiketi ve beyanlar
+
+App Store Connect → **Uygulama Gizliliği**. Gizlilik politikası URL'sini gir,
+sonra veri toplama anketi. Play Veri güvenliği (§8.1) ile **tutarlı**
+olmalı:
+
+| Apple veri türü | Ne | Amaç | Kullanıcıya bağlı | İzleme |
+|---|---|---|---|---|
+| İletişim Bilgileri → **Ad**, **E-posta adresi**, **Telefon numarası** (isteğe bağlı) | Hesap | Uygulama İşlevselliği | Evet | Hayır |
+| Kullanıcı İçeriği → **Fotoğraflar veya Videolar** | Bebek/profil fotoğrafı | Uygulama İşlevselliği | Evet | Hayır |
+| Kullanıcı İçeriği → **Diğer Kullanıcı İçeriği** | Beslenme, uyku, bez, görev, hatırlatıcı, Takip Sistemi kayıtları; bebeğin adı, doğum tarihi | Uygulama İşlevselliği | Evet | Hayır |
+| Tanımlayıcılar → **Kullanıcı Kimliği** | Hesap kimliği | Uygulama İşlevselliği | Evet | Hayır |
+| Tanımlayıcılar → **Cihaz Kimliği** | IDFA (yalnızca ATT izni verilirse, AdMob) | Üçüncü Taraf Reklamcılık | Hayır | **Evet** |
+| Kullanım Verileri → **Ürün Etkileşimi**, **Reklam Verileri** | AdMob gösterim/tıklama | Üçüncü Taraf Reklamcılık, Analiz | Hayır | **Evet** |
+| Tanılama → **Kilitlenme Verileri**, **Performans Verileri** | AdMob SDK tanılama | Analiz | Hayır | Hayır |
+
+- **Sağlık ve Fitness**, **Konum**, **Kişiler**, **Hassas Bilgiler**,
+  **Finansal Bilgi** → işaretlenmez. (Reklamsızlık iOS'ta satılmıyor —
+  §12.12; satış açılırsa "Satın Alımlar" eklenir.)
+- "Bu uygulama izleme için veri kullanıyor mu?" → **Evet** (AdMob, ATT
+  izniyle). Satırları Google Mobile Ads SDK'nın güncel beyan kılavuzuyla
+  karşılaştır.
+
+**Hesap silme (Guideline 5.1.1(v)):** uygulama içinde Ayarlar > Veriler >
+"Hesabımı sil" — ✅. `https://www.bebiqa.app/hesap-silme` destek
+sayfasından da bağlanabilir.
+
+**Şifreleme (Export Compliance):** `ITSAppUsesNonExemptEncryption: false`
+sayesinde soru otomatik cevaplanır (yalnızca HTTPS/standart şifreleme).
+
+### 12.11 TestFlight kontrol listesi (incelemeye göndermeden önce)
+
+- [ ] Giriş, bebek ekleme, bir kayıt **canlı sunucuyla** çalışıyor
+      (Ayarlar'daki API adresi `https://www.bebiqa.app`).
+- [ ] **ATT penceresi** ilk reklamdan önce bir kez çıkıyor, metin §13'teki
+      gibi; "İzin Verme" sonrası da reklam geliyor (kişiselleştirilmemiş).
+- [ ] Kayıttan sonra geçiş reklamı ve alt banner geliyor (panelde test
+      kimlikleri açıkken "Test Ad" rozetli).
+- [ ] Bebek profilinde **"Fotoğraf çek"** kamerayı açıyor (izin metni
+      Türkçe); "Galeriden seç" çalışıyor.
+- [ ] **Bildirim sesleri:** hatırlatıcıyı 2 dk sonrasına kur, uygulamayı
+      kapat, telefon sessizde **değilken** bekle → bildirim **özel sesle**
+      (`bildirim2`) geliyor, iOS'un varsayılan sesiyle değil. Görev ve
+      Takip Sistemi bildirimlerinde de dene. Varsayılan ses geliyorsa
+      `.wav`'lar pakete girmemiştir: EAS günlüğünde Prebuild adımına bak.
+- [ ] Uygulama açıkken sayaç/uyarı sesleri (`expo-audio`, `.mp3`) çalıyor.
+- [ ] **Ninni:** çalarken ekranı kilitle / ana ekrana dön → ses kesilmiyor.
+- [ ] Takvime yazma izni (iOS 17+ "yalnızca ekle") metniyle soruluyor.
+- [ ] Yeniden onay penceresi (KVKK + açık rıza sürüm 3) ve Ayarlar > Yasal
+      bağlantıları açılıyor.
+- [ ] Hesap silme baştan sona çalışıyor (atılabilir hesapla).
+- [ ] Hiçbir ekranda aşı/ilaç/gelişim yok; ikon seçicide "syringe",
+      "pill", "hospital" aramasında sonuç yok.
+- [ ] Hesap panelinde "Reklamları Kaldır" satırı **yok**; hesap silme
+      penceresinde Google Play geçmiyor (§13).
+
+### 12.12 İncelemeye gönderme ve ret riskleri
+
+Sürüm sayfasında **Derleme** bölümünden TestFlight'taki derlemeyi seç →
+**İncelemeye Ekle → İncelemeye Gönder**. Yayın seçeneği: "Bu sürümü elle
+yayınla" önerilir (onaydan sonra düğmeyle yayınlarsın). İnceleme genelde
+24–48 saat.
+
+| Risk (App Review Guideline) | Durum / ne yapılmalı |
+|---|---|
+| **2.1** Demo hesabı yok ya da çalışmıyor | En sık ret. §12.9 inceleme bilgilerini doldur, gönderim günü hesabı dene |
+| **3.1.1 / 2.3.10** IAP dışı satın alma teklifi, başka mağazaya yönlendirme | ✅ iOS'ta "Reklamları Kaldır" satırı ve Google Play notları **kodda kapalı** (`REMOVE_ADS_AVAILABLE`); `page_enabled` açılsa da iOS'ta görünmez. StoreKit akışı yazılınca açılır (§13) |
+| **5.1.1(v)** Hesap silme | ✅ uygulama içinde var |
+| **5.1.2** İzleme beyanı / ATT tutarsızlığı | App Privacy "izleme: **Evet**" + ATT penceresi gösteriliyor. İnceleme sırasında iOS birimleri canlı panelde **dolu** olmalı; boşsa ATT hiç çıkmaz ve "izleme: Evet" beyanıyla çelişir |
+| **2.5.4** Arka plan modunun gerekçesiz kullanımı | ✅ yalnızca `audio` (ninni); inceleme notunda açıklandı |
+| **1.4.1 / 5.1.3** Sağlık/tıbbi iddia | Metinlerde, görsellerde ve Takip Sistemi örneklerinde sağlık çağrışımı **yok** (§7.1, §7.2) |
+| **4.0** iPad'de bozuk görünüm | `supportsTablet: false` → iPad'de iPhone düzeni; varsa bir iPad'de açılışı dene |
+| **ITMS-90683** (yükleme e-postası) eksik izin metni | Kamera, fotoğraf, mikrofon, takvim, ATT metinleri tanımlı. Yeni bir kütüphane başka izin anahtarı isterse metni o kütüphanenin config eklentisiyle `app.json`'a ekle |
+| **ITMS-91053 / 91061** gizlilik bildirimi eksik | `ios.privacyManifests` tanımlı; e-postada adı geçen API kategorisini aynı alana ekle, yeniden derle |
+
+Reddedilirse: App Store Connect → **Uygulama İnceleme** mesajını oku;
+yalnızca metadata ise yeniden derlemeden düzeltip "Yeniden gönder", kod
+gerekiyorsa yeni derleme (`buildNumber` EAS'te otomatik artar).
+
+### 12.13 Sonraki iOS sürümleri
+
+1. `app.json` → `version`'ı artır (Android ile aynı, ör. `1.0.3`).
+2. `npx eas-cli@latest build -p ios --profile production --auto-submit`
+3. `buildNumber` artışını commit et.
+4. App Store Connect'te **+ Sürüm** → derlemeyi seç → "Bu sürümdeki
+   yenilikler" → incelemeye gönder.
+
+Projede `expo-updates` (EAS Update / OTA) **yok**; her değişiklik yeni
+derleme + inceleme gerektirir.
+
+### 12.14 iOS — sık yapılan hatalar
+
+| Hata | Sonuç |
+|---|---|
+| `ios/` dizinini elle oluşturmak/düzenlemek | EAS her derlemede yeniden üretir, değişiklik kaybolur; native ayar `app.json` ya da `plugins/` |
+| `eas init` sonrası `projectId`'yi commit etmemek | Sonraki derlemeler projeyi yeniden sorar / yanlış hesaba bağlanabilir |
+| `buildNumber` değişikliğini commit etmemek | Sonraki derleme aynı numarayı üretir; App Store Connect yüklemeyi reddeder |
+| Bildirim seslerini yalnızca `.mp3` vermek | iOS bildirimi varsayılan sesle çalar (§12.1) |
+| Yeni ses eklerken `.wav`'ı unutmak | iOS'ta özel ses yok — `.wav`'ı da üret (`ffmpeg -i x.mp3 -ac 1 -ar 22050 -c:a pcm_s16le ios/x.wav`) ve `withIosNotificationSounds.js` listesine ekle |
+| Panelde iOS reklam birimine Android kimliği yazmak | "No fill", gelir yok (§1.4) |
+| Push Notifications anahtarı / `remote-notification` açmak | Kullanılmayan yetenek, inceleme sorusu |
+| Kids ya da Medical kategorisi seçmek | Reklam/izleme yasağı ya da sağlık uygulaması incelemesi (§12.5) |
+| `page_enabled`'ı iOS yayındayken açmak | IAP'siz satın alma teklifi → 3.1.1 reddi (§12.12) |
+| Apple Developer üyeliğini yenilememek | Uygulama mağazadan kalkar |
+
+---
+
+## 13. Güncel durum (27 Aralık 2026) — reklam iki platformda açık
+
+Kısa bir süre ilk sürümü reklamsız çıkarmak için AdMob/ATT paketleri
+kaldırılmıştı; aynı gün iki platformun AdMob uygulaması ve birimleri yeni
+hesapta (`pub-5141136687577171`) hazırlandı ve reklam **geri eklendi**.
+
+| Ne | Değer / yer |
+|---|---|
+| Paketler | `react-native-google-mobile-ads`, `expo-tracking-transparency` |
+| Android App ID | `ca-app-pub-5141136687577171~4536223259` (`app.json`) |
+| iOS App ID | `ca-app-pub-5141136687577171~5885124677` (`app.json`) |
+| Birim kimlikleri, test anahtarı, test cihazları, sıklık | Panel (`/admin/ads`), çalışma zamanı |
+| Kod | `adService.ts`, `AdBannerBar.tsx` (`658871e`'den geri alındı), `ADS_IN_BUILD = true` |
+| Android `AD_ID` | Pakette (engel kaldırıldı) |
+| Reklamları Kaldır (iOS) | Hâlâ gizli (`REMOVE_ADS_AVAILABLE`) — StoreKit yok |
+
+**ATT izin metni** (panel alanı ve `app.json`'daki iki anahtar birebir aynı):
+
+```text
+Reklamları ilgi alanlarına göre gösterebilmek için izin istiyoruz. İzin vermezsen reklamlar yine çıkar, yalnızca kişiselleştirilmez.
+```
+
+**Yapılacaklar:**
+
+1. **Canlı paneli doldur:** iOS App ID, iOS geçiş/banner birimleri ve ATT
+   metni şu an yalnızca yerel panelde. Canlı uç iOS birimlerini `null`
+   döndürüyor.
+2. **Test:** panelde "test kimlikleri" açık ya da cihaz test cihazı olarak
+   ekli olmalı. iOS'ta yeni EAS derlemesi (TestFlight); Android'de
+   `npx expo prebuild --platform android --clean` + release derlemesi.
+3. **Mağaza beyanları paketle birlikte:** Play → reklam içeriyor **Evet**,
+   reklam kimliği **Evet**, Veri güvenliği reklam satırları (§8.1–8.2).
+   App Store → App Privacy izleme **Evet** (§12.10), inceleme notu (§12.9).
+4. **Yayından önce** paneldeki "test kimlikleri" anahtarını kapat (§1.4).
